@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2017 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +20,10 @@ package org.springframework.web.servlet.view.xslt;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -49,6 +53,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ReflectionUtils;
+import org.springframework.util.ResourceUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.util.xml.SimpleTransformErrorListener;
 import org.springframework.util.xml.TransformerUtils;
@@ -466,14 +471,79 @@ public class XsltView extends AbstractUrlBasedView {
 		if (logger.isDebugEnabled()) {
 			logger.debug("Applying stylesheet [" + url + "]");
 		}
+		String location = normalizeInputPath(url);
+		if (shouldIgnoreInputPath(location)) {
+			throw new ApplicationContextException("Invalid XSLT stylesheet location '" + url + "'");
+		}
 		try {
-			Resource resource = obtainApplicationContext().getResource(url);
+			Resource resource = obtainApplicationContext().getResource(location);
 			return new StreamSource(resource.getInputStream(), resource.getURI().toASCIIString());
 		}
 		catch (IOException ex) {
 			throw new ApplicationContextException("Can't load XSLT stylesheet from '" + url + "'", ex);
 		}
 	}
+
+	/**
+	 * Normalize the given path: backslashes become slashes, duplicate slashes
+	 * are collapsed, and any leading combination of slashes and control
+	 * characters becomes a single "/" or "".
+	 */
+	private static String normalizeInputPath(String path) {
+		path = StringUtils.replace(path, "\\", "/");
+		while (path.contains("//")) {
+			path = StringUtils.replace(path, "//", "/");
+		}
+		boolean slash = false;
+		for (int i = 0; i < path.length(); i++) {
+			char ch = path.charAt(i);
+			if (ch == '/') {
+				slash = true;
+			}
+			else if (ch > ' ' && ch != 127) {
+				if (i == 0 || (i == 1 && slash)) {
+					return path;
+				}
+				return (slash ? "/" + path.substring(i) : path.substring(i));
+			}
+		}
+		return (slash ? "/" : "");
+	}
+
+	private static boolean shouldIgnoreInputPath(String path) {
+		if (!StringUtils.hasText(path) || isInvalidPath(path)) {
+			return true;
+		}
+		String decoded = decode(path);
+		if (decoded.contains("%")) {
+			decoded = decode(decoded);
+		}
+		return (!StringUtils.hasText(decoded) || isInvalidPath(decoded) || isInvalidPath(normalizeInputPath(decoded)));
+	}
+
+	private static boolean isInvalidPath(String path) {
+		String lowerCase = path.toLowerCase(Locale.ROOT);
+		if (lowerCase.contains("web-inf") || lowerCase.contains("meta-inf")) {
+			return true;
+		}
+		if (path.contains(":/")) {
+			String relativePath = (path.charAt(0) == '/' ? path.substring(1) : path);
+			if (ResourceUtils.isUrl(relativePath) || relativePath.startsWith("url:")) {
+				return true;
+			}
+		}
+		return path.contains("../");
+	}
+
+	private static String decode(String path) {
+		try {
+			return URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8.name());
+		}
+		catch (Exception ex) {
+			return "";
+		}
+	}
+
 
 	/**
 	 * Close the underlying resource managed by the supplied {@link Source} if applicable.
