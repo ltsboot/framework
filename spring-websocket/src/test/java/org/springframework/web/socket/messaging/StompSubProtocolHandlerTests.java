@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -318,6 +319,69 @@ public class StompSubProtocolHandlerTests {
 		assertThat(stompAccessor.getHeartbeat()).isEqualTo(new long[] {10000, 10000});
 		assertThat(stompAccessor.getAcceptVersion()).isEqualTo(new HashSet<>(Arrays.asList("1.1","1.0")));
 		assertThat(this.session.getSentMessages().size()).isEqualTo(0);
+	}
+
+	@Test
+	public void handleMessageFromClientWithSendBeforeConnect() {
+		TextMessage textMessage = StompTextMessageBuilder.create(StompCommand.SEND).headers("destination:/app/foo").build();
+
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+		this.protocolHandler.handleMessageFromClient(this.session, textMessage, this.channel);
+
+		verifyNoInteractions(this.channel);
+		assertThat(this.session.getSentMessages()).hasSize(1);
+		assertThat(((TextMessage) this.session.getSentMessages().get(0)).getPayload())
+				.startsWith("ERROR\n").contains("Unknown session");
+	}
+
+	@Test
+	public void handleMessageFromClientWithSubscribeBeforeConnect() {
+		TextMessage textMessage = StompTextMessageBuilder.create(StompCommand.SUBSCRIBE)
+				.headers("id:sub0", "destination:/topic/foo").build();
+
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+		this.protocolHandler.handleMessageFromClient(this.session, textMessage, this.channel);
+
+		verifyNoInteractions(this.channel);
+		assertThat(this.session.getSentMessages()).hasSize(1);
+		assertThat(((TextMessage) this.session.getSentMessages().get(0)).getPayload())
+				.startsWith("ERROR\n").contains("Unknown session");
+	}
+
+	@Test
+	public void handleMessageFromClientWithSendAfterConnect() {
+		TextMessage connect = StompTextMessageBuilder.create(StompCommand.CONNECT)
+				.headers("accept-version:1.1").build();
+		TextMessage send = StompTextMessageBuilder.create(StompCommand.SEND).headers("destination:/app/foo").build();
+
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+		this.protocolHandler.handleMessageFromClient(this.session, connect, this.channel);
+		this.protocolHandler.handleMessageFromClient(this.session, send, this.channel);
+
+		verify(this.channel, times(2)).send(this.messageCaptor.capture());
+		assertThat(StompHeaderAccessor.wrap(this.messageCaptor.getAllValues().get(0)).getCommand())
+				.isEqualTo(StompCommand.CONNECT);
+		assertThat(StompHeaderAccessor.wrap(this.messageCaptor.getAllValues().get(1)).getCommand())
+				.isEqualTo(StompCommand.SEND);
+		assertThat(this.session.getSentMessages()).isEmpty();
+	}
+
+	@Test
+	public void handleMessageFromClientWithSendAfterFailedConnect() {
+		given(this.channel.send(any())).willReturn(false);
+		TextMessage connect = StompTextMessageBuilder.create(StompCommand.CONNECT)
+				.headers("accept-version:1.1").build();
+		TextMessage send = StompTextMessageBuilder.create(StompCommand.SEND).headers("destination:/app/foo").build();
+
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+		this.protocolHandler.handleMessageFromClient(this.session, connect, this.channel);
+		verify(this.channel, times(1)).send(any());
+
+		this.protocolHandler.handleMessageFromClient(this.session, send, this.channel);
+		verifyNoMoreInteractions(this.channel);
+		assertThat(this.session.getSentMessages()).hasSize(1);
+		assertThat(((TextMessage) this.session.getSentMessages().get(0)).getPayload())
+				.startsWith("ERROR\n").contains("Unknown session");
 	}
 
 	@Test

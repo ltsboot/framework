@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -108,7 +110,7 @@ public class StompSubProtocolHandler implements SubProtocolHandler, ApplicationE
 	@Nullable
 	private MessageHeaderInitializer headerInitializer;
 
-	private final Map<String, Principal> stompAuthentications = new ConcurrentHashMap<>();
+	private final Map<String, SessionInfo> sessions = new ConcurrentHashMap<>();
 
 	@Nullable
 	private Boolean immutableMessageInterceptorPresent;
@@ -275,20 +277,23 @@ public class StompSubProtocolHandler implements SubProtocolHandler, ApplicationE
 
 			StompCommand command = headerAccessor.getCommand();
 			boolean isConnect = StompCommand.CONNECT.equals(command) || StompCommand.STOMP.equals(command);
+			String sessionId = session.getId();
 
 			boolean sent = false;
 			try {
+				if (isConnect) {
+					SessionInfo info = new SessionInfo(session.getPrincipal());
+					SessionInfo prevInfo = this.sessions.putIfAbsent(sessionId, info);
+					Assert.state(prevInfo == null, "Session already exists");
+					headerAccessor.setUserChangeCallback(info);
+				}
+				else {
+					Assert.state(this.sessions.containsKey(sessionId), "Unknown session: " + sessionId);
+				}
 
-				headerAccessor.setSessionId(session.getId());
+				headerAccessor.setSessionId(sessionId);
 				headerAccessor.setSessionAttributes(session.getAttributes());
 				headerAccessor.setUser(getUser(session));
-				if (isConnect) {
-					headerAccessor.setUserChangeCallback(user -> {
-						if (user != null && user != session.getPrincipal()) {
-							this.stompAuthentications.put(session.getId(), user);
-						}
-					});
-				}
 				headerAccessor.setHeader(SimpMessageHeaderAccessor.HEART_BEAT_HEADER, headerAccessor.getHeartbeat());
 				if (!detectImmutableMessageInterceptor(outputChannel)) {
 					headerAccessor.setImmutable();
@@ -341,13 +346,18 @@ public class StompSubProtocolHandler implements SubProtocolHandler, ApplicationE
 				}
 				handleError(session, ex, message);
 			}
+
+			if (!sent && isConnect) {
+				this.sessions.remove(sessionId);
+				break;
+			}
 		}
 	}
 
 	@Nullable
 	private Principal getUser(WebSocketSession session) {
-		Principal user = this.stompAuthentications.get(session.getId());
-		return (user != null ? user : session.getPrincipal());
+		SessionInfo info = this.sessions.get(session.getId());
+		return (info != null ? info.getUser() : session.getPrincipal());
 	}
 
 	private void handleError(WebSocketSession session, Throwable ex, @Nullable Message<byte[]> clientMessage) {
@@ -652,7 +662,7 @@ public class StompSubProtocolHandler implements SubProtocolHandler, ApplicationE
 			outputChannel.send(message);
 		}
 		finally {
-			this.stompAuthentications.remove(session.getId());
+			this.sessions.remove(session.getId());
 			SimpAttributesContextHolder.resetAttributes();
 			simpAttributes.sessionCompleted();
 		}
@@ -679,6 +689,33 @@ public class StompSubProtocolHandler implements SubProtocolHandler, ApplicationE
 	@Override
 	public String toString() {
 		return "StompSubProtocolHandler" + getSupportedProtocols();
+	}
+
+
+	private static class SessionInfo implements Consumer<Principal> {
+
+		@Nullable
+		private final Principal webSocketUser;
+
+		@Nullable
+		private volatile Principal stompUser;
+
+		SessionInfo(@Nullable Principal user) {
+			this.webSocketUser = user;
+		}
+
+		@Nullable
+		public Principal getUser() {
+			Principal stompUser = this.stompUser;
+			return (stompUser != null ? stompUser : this.webSocketUser);
+		}
+
+		@Override
+		public void accept(@Nullable Principal stompUser) {
+			if (stompUser != null && stompUser != this.webSocketUser) {
+				this.stompUser = stompUser;
+			}
+		}
 	}
 
 
