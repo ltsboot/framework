@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -115,6 +116,24 @@ public class ContentCachingRequestWrapperTests {
 
 		byte[] response = FileCopyUtils.copyToByteArray(wrapper.getInputStream());
 		assertThat(wrapper.getContentAsByteArray()).isEqualTo(response);
+	}
+
+	@Test
+	void forgedContentLengthDoesNotCauseHugeAllocation() throws Exception {
+		MockHttpServletRequest forged = new MockHttpServletRequest() {
+			@Override
+			public int getContentLength() {
+				return Integer.MAX_VALUE;
+			}
+		};
+		forged.setMethod(POST);
+		forged.setCharacterEncoding(CHARSET);
+		forged.setContent("Hello World".getBytes(CHARSET));
+
+		ContentCachingRequestWrapper wrapper = new ContentCachingRequestWrapper(forged);
+		byte[] response = FileCopyUtils.copyToByteArray(wrapper.getInputStream());
+		assertThat(response).isEqualTo("Hello World".getBytes(CHARSET));
+		assertThat(wrapper.getContentAsByteArray()).isEqualTo("Hello World".getBytes(CHARSET));
 	}
 
 }
