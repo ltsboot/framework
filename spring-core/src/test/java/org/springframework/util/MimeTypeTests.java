@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -105,6 +106,20 @@ class MimeTypeTests {
 		assertThat(mimeType.getSubtype()).as("Invalid subtype").isEqualTo("xop+xml");
 		assertThat(mimeType.getCharset()).as("Invalid charset").isEqualTo(StandardCharsets.UTF_8);
 		assertThat(mimeType.getParameter("type")).isEqualTo("\"application/soap+xml;action=\\\"https://x.y.z\\\"\"");
+	}
+
+	@Test
+	void parseParameterWithQuotedPair() {
+		MimeType mimeType = MimeType.valueOf("text/plain;twelve=\"1\\\"2\"");
+		assertThat(mimeType.getParameter("twelve")).isEqualTo("\"1\\\"2\"");
+	}
+
+	@Test
+	void parseQuotedPairBeforeSeparator() {
+		MimeType mimeType = MimeType.valueOf("multipart/form-data;boundary=\"a\\\";b=c\";other=d");
+		assertThat(mimeType.getParameters()).hasSize(2);
+		assertThat(mimeType.getParameter("boundary")).isEqualTo("\"a\\\";b=c\"");
+		assertThat(mimeType.getParameter("other")).isEqualTo("d");
 	}
 
 	@Test
