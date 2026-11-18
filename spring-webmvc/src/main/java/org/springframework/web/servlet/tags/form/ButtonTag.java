@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2018 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -158,7 +159,8 @@ public class ButtonTag extends AbstractHtmlElementTag {
 	 */
 	protected void writeValue(TagWriter tagWriter) throws JspException {
 		String valueToUse = (getValue() != null ? getValue() : getDefaultValue());
-		tagWriter.writeAttribute("value", processFieldValue(getName(), valueToUse, getType()));
+		tagWriter.writeAttribute("value",
+				processFieldValue(getName(), getDisplayString(valueToUse), getType()));
 	}
 
 	/**

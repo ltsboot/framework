@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,6 +58,22 @@ public class ButtonTagTests extends AbstractFormTagTests {
 		assertContainsAttribute(output, "type", "submit");
 		assertContainsAttribute(output, "value", "My Button");
 		assertAttributeNotPresent(output, "disabled");
+	}
+
+	@Test
+	public void valueIsHtmlEscaped() throws Exception {
+		this.tag.setHtmlEscape(true);
+		this.tag.setValue("\"><script>alert(1)</script>");
+
+		assertThat(this.tag.doStartTag()).isEqualTo(Tag.EVAL_BODY_INCLUDE);
+		assertThat(this.tag.doEndTag()).isEqualTo(Tag.EVAL_PAGE);
+
+		String output = getOutput();
+		assertTagOpened(output);
+		assertTagClosed(output);
+
+		assertContainsAttribute(output, "value", "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
+		assertThat(output).doesNotContain("<script>");
 	}
 
 	@Test
