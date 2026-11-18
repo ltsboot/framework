@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +19,10 @@ package org.springframework.expression.spel;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import org.springframework.expression.Expression;
 import org.springframework.expression.spel.ast.Operator;
@@ -577,6 +580,26 @@ class OperatorTests extends AbstractExpressionTests {
 
 		// 4 is the position of the '*' (repeat operator)
 		evaluateAndCheckError("'a' * 257", String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 4);
+	}
+
+	@Test
+	@Timeout(value = 500, unit = TimeUnit.MILLISECONDS)
+	void stringRepeatOfEmptyTextReturnsImmediately() {
+		evaluate("'' * 2147483647", "", String.class);
+		evaluate("'' * -5", "", String.class);
+	}
+
+	@Test
+	void stringRepeatIntegerOverflow() {
+		// 4 * (2^30 + 1) wraps around to the small positive value 4 in int arithmetic.
+		int repeatCount = (1 << 30) + 1;
+		assertThat(4 * repeatCount).isEqualTo(4);
+		evaluateAndCheckError("'abcd' * " + repeatCount, String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 7);
+
+		// 2 * ((Integer.MAX_VALUE / 2) + 1) wraps around to a negative value.
+		repeatCount = (Integer.MAX_VALUE / 2) + 1;
+		assertThat(2 * repeatCount).isNegative();
+		evaluateAndCheckError("'ab' * " + repeatCount, String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 5);
 	}
 
 	@Test
