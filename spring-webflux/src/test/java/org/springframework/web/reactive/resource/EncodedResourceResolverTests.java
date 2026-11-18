@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -133,6 +134,23 @@ public class EncodedResourceResolverTests {
 		assertThat(resolved.getFilename()).isEqualTo(getResource(file).getFilename());
 		boolean condition1 = resolved instanceof HttpResource;
 		assertThat(condition1).isFalse();
+	}
+
+	@Test
+	public void resolveWithPartialCodingNameDoesNotPoisonCache(GzippedFiles gzippedFiles) {
+		String file = "js/foo.js";
+		gzippedFiles.create(file);
+
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/js/foo.js").header("Accept-Encoding", "xgzip"));
+		Resource resolved = this.resolver.resolveResource(exchange, file, this.locations).block(TIMEOUT);
+		assertThat(resolved.getDescription()).isEqualTo(getResource(file).getDescription());
+		assertThat(resolved).isNotInstanceOf(HttpResource.class);
+
+		exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/js/foo.js"));
+		resolved = this.resolver.resolveResource(exchange, file, this.locations).block(TIMEOUT);
+		assertThat(resolved.getDescription()).isEqualTo(getResource(file).getDescription());
+		assertThat(resolved).isNotInstanceOf(HttpResource.class);
 	}
 
 	@Test  // SPR-13149
