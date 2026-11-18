@@ -1,5 +1,6 @@
 /*
  * Copyright 2004-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,6 +63,22 @@ public class JavaScriptUtilsTests {
 	@Test
 	public void escapeLessThanGreaterThanSigns() throws UnsupportedEncodingException {
 		assertThat(JavaScriptUtils.javaScriptEscape("<>")).isEqualTo("\\u003C\\u003E");
+	}
+
+	@Test
+	public void escapeBacktick() {
+		assertThat(JavaScriptUtils.javaScriptEscape("`")).isEqualTo("\\u0060");
+	}
+
+	@Test
+	public void escapeDollar() {
+		assertThat(JavaScriptUtils.javaScriptEscape("$")).isEqualTo("\\u0024");
+	}
+
+	@Test
+	public void escapeTemplateLiteralInjection() {
+		assertThat(JavaScriptUtils.javaScriptEscape("`${alert(1)}`"))
+				.isEqualTo("\\u0060\\u0024{alert(1)}\\u0060");
 	}
 
 }
