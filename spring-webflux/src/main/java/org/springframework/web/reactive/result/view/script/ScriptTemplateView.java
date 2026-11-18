@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +19,7 @@ package org.springframework.web.reactive.result.view.script;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
@@ -38,7 +40,9 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextException;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.http.MediaType;
 import org.springframework.lang.Nullable;
 import org.springframework.scripting.support.StandardScriptEvalException;
@@ -46,9 +50,11 @@ import org.springframework.scripting.support.StandardScriptUtils;
 import org.springframework.util.Assert;
 import org.springframework.util.FileCopyUtils;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.ResourceUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.result.view.AbstractUrlBasedView;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.util.UriUtils;
 
 /**
  * An {@link AbstractUrlBasedView} subclass designed to run any template library
@@ -307,15 +313,113 @@ public class ScriptTemplateView extends AbstractUrlBasedView {
 
 	@Nullable
 	protected Resource getResource(String location) {
-		if (this.resourceLoaderPaths != null) {
+		String normalizedLocation = normalizeLocation(location);
+		if (this.resourceLoaderPaths != null && !isInvalidLocation(normalizedLocation)) {
+			ApplicationContext context = obtainApplicationContext();
 			for (String path : this.resourceLoaderPaths) {
-				Resource resource = obtainApplicationContext().getResource(path + location);
-				if (resource.exists()) {
-					return resource;
+				Resource resource = context.getResource(path + normalizedLocation);
+				try {
+					if (resource.exists() && isResourceUnderLocation(context.getResource(path), resource)) {
+						return resource;
+					}
+				}
+				catch (IOException ex) {
+					if (logger.isDebugEnabled()) {
+						logger.debug("Skip location [" + normalizedLocation + "] due to error: " + ex.getMessage());
+					}
 				}
 			}
 		}
 		return null;
+	}
+
+	private static String normalizeLocation(String location) {
+		// Backslashes to slashes, collapse duplicate slashes, trim leading slashes and control characters
+		String path = StringUtils.replace(location, "\\", "/");
+		StringBuilder sb = new StringBuilder(path.length());
+		for (int i = 0; i < path.length(); i++) {
+			char curr = path.charAt(i);
+			if (curr != '/' || sb.length() == 0 || sb.charAt(sb.length() - 1) != '/') {
+				sb.append(curr);
+			}
+		}
+		path = sb.toString();
+		int i = 0;
+		boolean slash = false;
+		while (i < path.length() && (path.charAt(i) == '/' || path.charAt(i) <= ' ' || path.charAt(i) == 127)) {
+			slash |= (path.charAt(i) == '/');
+			i++;
+		}
+		return (slash ? "/" : "") + path.substring(i);
+	}
+
+	private static boolean isInvalidLocation(String path) {
+		if (!StringUtils.hasText(path) || isInvalidPath(path)) {
+			return true;
+		}
+		String decoded = decodeLocation(path);
+		if (decoded.contains("%")) {
+			decoded = decodeLocation(decoded);
+		}
+		return (!StringUtils.hasText(decoded) || isInvalidPath(decoded) || isInvalidPath(normalizeLocation(decoded)));
+	}
+
+	private static boolean isInvalidPath(String path) {
+		if (path.contains("WEB-INF") || path.contains("META-INF") || path.contains("../")) {
+			return true;
+		}
+		if (path.contains(":")) {
+			String relativePath = (path.charAt(0) == '/' ? path.substring(1) : path);
+			return (ResourceUtils.isUrl(relativePath) || relativePath.startsWith("url:"));
+		}
+		return false;
+	}
+
+	private static String decodeLocation(String path) {
+		try {
+			return UriUtils.decode(path, StandardCharsets.UTF_8);
+		}
+		catch (Exception ex) {
+			return "";
+		}
+	}
+
+	private static boolean isResourceUnderLocation(Resource location, Resource resource) throws IOException {
+		if (resource.getClass() != location.getClass()) {
+			return false;
+		}
+		String resourcePath;
+		String locationPath;
+		if (resource instanceof UrlResource) {
+			resourcePath = resource.getURL().toExternalForm();
+			locationPath = StringUtils.cleanPath(location.getURL().toString());
+		}
+		else if (resource instanceof ClassPathResource) {
+			resourcePath = ((ClassPathResource) resource).getPath();
+			locationPath = StringUtils.cleanPath(((ClassPathResource) location).getPath());
+		}
+		else {
+			resourcePath = resource.getURL().getPath();
+			locationPath = StringUtils.cleanPath(location.getURL().getPath());
+		}
+		if (locationPath.equals(resourcePath)) {
+			return true;
+		}
+		locationPath = (locationPath.endsWith("/") || locationPath.isEmpty() ? locationPath : locationPath + "/");
+		return (resourcePath.startsWith(locationPath) && !isEncodedTraversal(resourcePath));
+	}
+
+	private static boolean isEncodedTraversal(String resourcePath) {
+		if (resourcePath.contains("%")) {
+			try {
+				String decoded = URLDecoder.decode(resourcePath, "UTF-8");
+				return (decoded.contains("../") || decoded.contains("..\\"));
+			}
+			catch (Exception ex) {
+				// Not decodable
+			}
+		}
+		return false;
 	}
 
 	protected ScriptTemplateConfig autodetectViewConfig() throws BeansException {
