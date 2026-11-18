@@ -731,6 +731,30 @@ class DataBinderTests {
 	}
 
 	@Test
+	void bindingWithMixedCaseDisallowedFieldPatternsIsCaseInsensitive() throws BindException {
+		TestBean rod = new TestBean();
+		// Subclasses may expose disallowed patterns that were not lower-cased
+		DataBinder binder = new DataBinder(rod) {
+			@Override
+			public String[] getDisallowedFields() {
+				return new String[] {"FavouriteColour", "Ag*"};
+			}
+		};
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add("name", "Rod");
+		pvs.add("age", "32x");
+		pvs.add("favouriteColour", "BLUE");
+
+		binder.bind(pvs);
+		binder.close();
+
+		assertThat(rod.getName()).as("changed name correctly").isEqualTo("Rod");
+		assertThat(rod.getAge()).as("did not change age").isZero();
+		assertThat(rod.getFavouriteColour()).as("did not change favourite colour").isNull();
+		assertThat(binder.getBindingResult().getSuppressedFields()).containsExactlyInAnyOrder("age", "favouriteColour");
+	}
+
+	@Test
 	void bindingWithAllowedAndDisallowedFields() throws BindException {
 		TestBean rod = new TestBean();
 		DataBinder binder = new DataBinder(rod);
