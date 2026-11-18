@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,6 +46,8 @@ public class CachingResourceResolverTests {
 
 	private Cache cache;
 
+	private CachingResourceResolver cachingResolver;
+
 	private ResourceResolverChain chain;
 
 	private List<Resource> locations;
@@ -56,7 +59,8 @@ public class CachingResourceResolverTests {
 		this.cache = new ConcurrentMapCache("resourceCache");
 
 		List<ResourceResolver> resolvers = new ArrayList<>();
-		resolvers.add(new CachingResourceResolver(this.cache));
+		this.cachingResolver = new CachingResourceResolver(this.cache);
+		resolvers.add(this.cachingResolver);
 		resolvers.add(new PathResourceResolver());
 		this.chain = new DefaultResourceResolverChain(resolvers);
 
@@ -170,8 +174,25 @@ public class CachingResourceResolverTests {
 		assertThat(this.chain.resolveResource(request, "bar.css", this.locations)).isSameAs(gzipped);
 	}
 
-	private static String resourceKey(String key) {
-		return CachingResourceResolver.RESOLVED_RESOURCE_CACHE_KEY_PREFIX + key;
+	@Test
+	public void resolveResourceSharedCacheDifferentLocations() throws IOException {
+		List<Resource> firstLocations = new ArrayList<>();
+		firstLocations.add(new ClassPathResource("testalternatepath/", getClass()));
+		Resource first = this.chain.resolveResource(null, "bar.css", firstLocations);
+
+		List<Resource> secondLocations = new ArrayList<>();
+		secondLocations.add(new ClassPathResource("test/", getClass()));
+		Resource second = this.chain.resolveResource(null, "bar.css", secondLocations);
+
+		assertThat(first).isNotNull();
+		assertThat(second).isNotNull();
+		assertThat(first.getURL().getPath()).contains("testalternatepath/bar.css");
+		assertThat(second.getURL().getPath()).contains("test/bar.css").doesNotContain("testalternatepath");
+	}
+
+	private String resourceKey(String key) {
+		return CachingResourceResolver.RESOLVED_RESOURCE_CACHE_KEY_PREFIX
+				+ Integer.toHexString(this.locations.hashCode()) + ":" + key;
 	}
 
 }
