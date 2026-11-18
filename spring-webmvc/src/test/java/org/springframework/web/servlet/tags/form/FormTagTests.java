@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -128,6 +129,21 @@ public class FormTagTests extends AbstractHtmlElementTagTests {
 		assertContainsAttribute(output, "name", name);
 		assertContainsAttribute(output, dynamicAttribute1, dynamicAttribute1);
 		assertContainsAttribute(output, dynamicAttribute2, dynamicAttribute2);
+	}
+
+	@Test
+	public void writeFormWithHtmlEscaping() throws Exception {
+		this.tag.setCssClass("\"><script>alert(1)</script>");
+		this.tag.setCssStyle("\"><script>alert(2)</script>");
+
+		this.tag.doStartTag();
+		this.tag.doEndTag();
+		this.tag.doFinally();
+
+		String output = getOutput();
+		assertThat(output).doesNotContain("<script>");
+		assertContainsAttribute(output, "class", "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
+		assertContainsAttribute(output, "style", "&quot;&gt;&lt;script&gt;alert(2)&lt;/script&gt;");
 	}
 
 	@Test
