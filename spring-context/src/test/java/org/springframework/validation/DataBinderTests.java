@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -702,6 +703,31 @@ class DataBinderTests {
 		assertThat(rod.getAge()).as("did not change age").isZero();
 		assertThat(rod.getFavouriteColour()).as("did not change favourite colour").isNull();
 		assertThat(binder.getBindingResult().getSuppressedFields()).containsExactlyInAnyOrder("age", "favouriteColour");
+	}
+
+	@Test
+	void bindingWithDisallowedFieldsInTurkishDefaultLocale() throws BindException {
+		Locale defaultLocale = Locale.getDefault();
+		try {
+			// "I".toLowerCase() is a dotless i in Turkish, which must not defeat disallowed field matching
+			Locale.setDefault(new Locale("tr", "TR"));
+			TestBean rod = new TestBean();
+			DataBinder binder = new DataBinder(rod);
+			binder.setDisallowedFields("FAVOURITECOLOUR");
+			MutablePropertyValues pvs = new MutablePropertyValues();
+			pvs.add("name", "Rod");
+			pvs.add("favouriteColour", "BLUE");
+
+			binder.bind(pvs);
+			binder.close();
+
+			assertThat(rod.getName()).as("changed name correctly").isEqualTo("Rod");
+			assertThat(rod.getFavouriteColour()).as("did not change favourite colour").isNull();
+			assertThat(binder.getBindingResult().getSuppressedFields()).containsExactly("favouriteColour");
+		}
+		finally {
+			Locale.setDefault(defaultLocale);
+		}
 	}
 
 	@Test
