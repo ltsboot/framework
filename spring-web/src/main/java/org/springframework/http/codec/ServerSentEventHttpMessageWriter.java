@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +43,6 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.lang.Nullable;
 import org.springframework.util.Assert;
-import org.springframework.util.StringUtils;
 
 /**
  * {@code HttpMessageWriter} for {@code "text/event-stream"} responses.
@@ -141,7 +141,9 @@ public class ServerSentEventHttpMessageWriter implements HttpMessageWriter<Objec
 				writeField("retry", retry.toMillis(), sb);
 			}
 			if (comment != null) {
-				sb.append(':').append(StringUtils.replace(comment, "\n", "\n:")).append('\n');
+				sb.append(':');
+				appendEscaped(comment, "\n:", sb);
+				sb.append('\n');
 			}
 			if (data != null) {
 				sb.append("data:");
@@ -152,8 +154,9 @@ public class ServerSentEventHttpMessageWriter implements HttpMessageWriter<Objec
 				result = Flux.just(encodeText(sb + "\n", mediaType, factory));
 			}
 			else if (data instanceof String) {
-				data = StringUtils.replace((String) data, "\n", "\ndata:");
-				result = Flux.just(encodeText(sb + (String) data + "\n\n", mediaType, factory));
+				appendEscaped((String) data, "\ndata:", sb);
+				sb.append("\n\n");
+				result = Flux.just(encodeText(sb, mediaType, factory));
 			}
 			else {
 				result = encodeEvent(sb, data, dataType, mediaType, factory, hints);
@@ -161,6 +164,29 @@ public class ServerSentEventHttpMessageWriter implements HttpMessageWriter<Objec
 
 			return result.doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
 		});
+	}
+
+	private static void appendEscaped(String input, String replacement, StringBuilder sb) {
+		if (input.indexOf('\n') == -1 && input.indexOf('\r') == -1) {
+			sb.append(input);
+			return;
+		}
+		int length = input.length();
+		for (int i = 0; i < length; i++) {
+			char c = input.charAt(i);
+			if (c == '\r') {
+				if (i + 1 < length && input.charAt(i + 1) == '\n') {
+					i++;
+				}
+				sb.append(replacement);
+			}
+			else if (c == '\n') {
+				sb.append(replacement);
+			}
+			else {
+				sb.append(c);
+			}
+		}
 	}
 
 	@SuppressWarnings("unchecked")

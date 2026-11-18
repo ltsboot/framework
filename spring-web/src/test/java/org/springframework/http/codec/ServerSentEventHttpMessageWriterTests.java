@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,7 +82,7 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 
 		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
 		Mono<ServerSentEvent> source = Mono.just(event);
-		testWrite(source, outputMessage, ServerSentEvent.class);
+		testWrite(source, outputMessage, (Class) ServerSentEvent.class);
 
 		StepVerifier.create(outputMessage.getBody())
 				.consumeNextWith(stringConsumer(
@@ -110,12 +111,31 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		super.bufferFactory = bufferFactory;
 
 		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
-		Flux<String> source = Flux.just("foo\nbar", "foo\nbaz");
+		Flux<String> source = Flux.just("foo\nbar", "foo\nbaz", "first\rsecond", "first\r\nsecond");
 		testWrite(source, outputMessage, String.class);
 
 		StepVerifier.create(outputMessage.getBody())
 				.consumeNextWith(stringConsumer("data:foo\ndata:bar\n\n"))
 				.consumeNextWith(stringConsumer("data:foo\ndata:baz\n\n"))
+				.consumeNextWith(stringConsumer("data:first\ndata:second\n\n"))
+				.consumeNextWith(stringConsumer("data:first\ndata:second\n\n"))
+				.expectComplete()
+				.verify();
+	}
+
+	@ParameterizedDataBufferAllocatingTest
+	void writeMultiLineComment(DataBufferFactory bufferFactory) {
+		super.bufferFactory = bufferFactory;
+
+		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
+		Flux<ServerSentEvent<?>> source = Flux.<ServerSentEvent<?>>just(
+				ServerSentEvent.<String>builder().comment("a\rdata:x").data("d").build(),
+				ServerSentEvent.<String>builder().comment("a\r\nb\nc").data("d").build());
+		testWrite(source, outputMessage, (Class) ServerSentEvent.class);
+
+		StepVerifier.create(outputMessage.getBody())
+				.consumeNextWith(stringConsumer(":a\n:data:x\ndata:d\n\n"))
+				.consumeNextWith(stringConsumer(":a\n:b\n:c\ndata:d\n\n"))
 				.expectComplete()
 				.verify();
 	}
