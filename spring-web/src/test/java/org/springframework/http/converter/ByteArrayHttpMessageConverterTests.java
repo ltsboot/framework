@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,6 +56,25 @@ public class ByteArrayHttpMessageConverterTests {
 		inputMessage.getHeaders().setContentType(new MediaType("application", "octet-stream"));
 		byte[] result = converter.read(byte[].class, inputMessage);
 		assertThat(result).as("Invalid result").isEqualTo(body);
+	}
+
+	@Test
+	public void readWithHugeDeclaredContentLength() throws IOException {
+		byte[] body = new byte[]{0x1, 0x2, 0x3, 0x4, 0x5};
+		// Integer.MAX_VALUE cannot be allocated by any JVM ("Requested array size exceeds VM limit"),
+		// so this is deterministic regardless of the configured heap size
+		MockHttpInputMessage inputMessage = new MockHttpInputMessage(body);
+		inputMessage.getHeaders().setContentLength(Integer.MAX_VALUE);
+		assertThat(converter.read(byte[].class, inputMessage)).isEqualTo(body);
+	}
+
+	@Test
+	public void readWithContentLengthBeyondIntRange() throws IOException {
+		byte[] body = new byte[]{0x1, 0x2, 0x3, 0x4, 0x5};
+		// (int) 3_000_000_000L is negative
+		MockHttpInputMessage inputMessage = new MockHttpInputMessage(body);
+		inputMessage.getHeaders().setContentLength(3_000_000_000L);
+		assertThat(converter.read(byte[].class, inputMessage)).isEqualTo(body);
 	}
 
 	@Test
