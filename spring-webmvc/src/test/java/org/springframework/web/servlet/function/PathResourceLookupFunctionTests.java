@@ -120,6 +120,26 @@ class PathResourceLookupFunctionTests {
 		assertThat(result).isEmpty();
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/%252e%252e%252fsecret.txt", "%252e%252e%252fsecret.txt",
+			"sub/%252e%252e/%252e%252e/secret.txt"})
+	void doubleEncodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		FileSystemResource location = new FileSystemResource(root.toFile().getPath() + "/");
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+		ServerRequest request = initRequest("GET", "/resources/" + path);
+
+		Optional<Resource> result = function.apply(request);
+		assertThat(result).isEmpty();
+
+		// Double-decoded traversal must not survive processPath
+		assertThat(function.processPath(path)).doesNotContain("%25").doesNotContain("%2e");
+	}
+
 	private ServerRequest initRequest(String httpMethod, String requestUri) {
 		return new DefaultServerRequest(
 				PathPatternsTestUtils.initRequest(httpMethod, requestUri, true),

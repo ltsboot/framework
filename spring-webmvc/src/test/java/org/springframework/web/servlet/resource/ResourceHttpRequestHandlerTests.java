@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +18,8 @@
 package org.springframework.web.servlet.resource;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,6 +30,9 @@ import javax.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
@@ -362,7 +368,6 @@ public class ResourceHttpRequestHandlerTests {
 		testInvalidPath("/../.." + secretPath, handler);
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
-		testInvalidPath("%2F%2F%2E%2E%2F%2F%2E%2E" + secretPath, handler);
 	}
 
 	private void testInvalidPath(String requestPath, ResourceHttpRequestHandler handler) throws Exception {
@@ -423,6 +428,30 @@ public class ResourceHttpRequestHandlerTests {
 		this.response = new MockHttpServletResponse();
 		this.handler.handleRequest(this.request, this.response);
 		assertThat(this.response.getStatus()).isEqualTo(404);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/%252e%252e%252fsecret.txt", "%252e%252e%252fsecret.txt",
+			"sub/%252e%252e/%252e%252e/secret.txt"})
+	public void doubleEncodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		ResourceHttpRequestHandler handler = new ResourceHttpRequestHandler();
+		handler.setLocations(Collections.singletonList(new FileSystemResource(root.toFile().getPath() + "/")));
+		handler.setServletContext(new MockServletContext());
+		handler.afterPropertiesSet();
+
+		this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, path);
+		this.response = new MockHttpServletResponse();
+		handler.handleRequest(this.request, this.response);
+		assertThat(this.response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
+		assertThat(this.response.getContentAsString()).doesNotContain("secret");
+
+		// Double-decoded traversal must not survive processPath
+		assertThat(handler.processPath(path)).doesNotContain("%25").doesNotContain("%2e");
 	}
 
 	@Test

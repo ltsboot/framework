@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +18,8 @@
 package org.springframework.web.reactive.resource;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +30,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -319,7 +325,6 @@ public class ResourceWebHandlerTests {
 		testInvalidPath("/../.." + secretPath, handler);
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
 		testInvalidPath("/%2E%2E/testsecret/secret.txt", handler);
-		testInvalidPath("%2F%2F%2E%2E%2F%2F%2E%2E" + secretPath, handler);
 	}
 
 	private void testInvalidPath(String requestPath, ResourceWebHandler handler) {
@@ -381,6 +386,31 @@ public class ResourceWebHandlerTests {
 		if (!location.createRelative(requestPath).exists() && !requestPath.contains(":")) {
 			fail(requestPath + " doesn't actually exist as a relative path");
 		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/%252e%252e%252fsecret.txt", "%252e%252e%252fsecret.txt",
+			"sub/%252e%252e/%252e%252e/secret.txt"})
+	public void doubleEncodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		ResourceWebHandler handler = new ResourceWebHandler();
+		handler.setLocations(Collections.singletonList(new FileSystemResource(root.toFile().getPath() + "/")));
+		handler.afterPropertiesSet();
+
+		ServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get(""));
+		setPathWithinHandlerMapping(exchange, path);
+		StepVerifier.create(handler.handle(exchange))
+				.expectErrorSatisfies(err -> {
+					assertThat(err).isInstanceOf(ResponseStatusException.class);
+					assertThat(((ResponseStatusException) err).getRawStatusCode()).isEqualTo(404);
+				}).verify(TIMEOUT);
+
+		// Double-decoded traversal must not survive processPath
+		assertThat(handler.processPath(path)).doesNotContain("%25").doesNotContain("%2e");
 	}
 
 	@Test

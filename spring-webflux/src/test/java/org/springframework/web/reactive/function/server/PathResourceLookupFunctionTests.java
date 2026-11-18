@@ -39,6 +39,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * @author Arjen Poutsma
  */
@@ -150,6 +152,28 @@ public class PathResourceLookupFunctionTests {
 		StepVerifier.create(function.apply(request))
 				.expectComplete()
 				.verify();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/%252e%252e%252fsecret.txt", "%252e%252e%252fsecret.txt",
+			"sub/%252e%252e/%252e%252e/secret.txt"})
+	public void doubleEncodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		FileSystemResource location = new FileSystemResource(root.toFile().getPath() + "/");
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+		MockServerHttpRequest mockRequest = MockServerHttpRequest.method(HttpMethod.GET, URI.create("https://localhost/resources/" + path)).build();
+		ServerRequest request = new DefaultServerRequest(MockServerWebExchange.from(mockRequest), Collections.emptyList());
+
+		StepVerifier.create(function.apply(request))
+				.expectComplete()
+				.verify();
+
+		// Double-decoded traversal must not survive processPath
+		assertThat(function.processPath(path)).doesNotContain("%25").doesNotContain("%2e");
 	}
 
 }
