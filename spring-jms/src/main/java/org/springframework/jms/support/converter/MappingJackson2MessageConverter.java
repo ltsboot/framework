@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.StringWriter;
 import java.io.UnsupportedEncodingException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -48,6 +50,8 @@ import org.springframework.util.ClassUtils;
  * Maps an object to a {@link BytesMessage}, or to a {@link TextMessage} if the
  * {@link #setTargetType targetType} is set to {@link MessageType#TEXT}.
  * Converts from a {@link TextMessage} or {@link BytesMessage} to an object.
+ *
+ * <p>For untrusted environments, use {@link #setTrustedPackages(String...)}.
  *
  * <p>It customizes Jackson's default properties with the following ones:
  * <ul>
@@ -87,6 +91,9 @@ public class MappingJackson2MessageConverter implements SmartMessageConverter, B
 	private Map<String, Class<?>> idClassMappings = new HashMap<>();
 
 	private Map<Class<?>, String> classIdMappings = new HashMap<>();
+
+	@Nullable
+	private String[] trustedPackages;
 
 	@Nullable
 	private ClassLoader beanClassLoader;
@@ -168,6 +175,36 @@ public class MappingJackson2MessageConverter implements SmartMessageConverter, B
 			this.idClassMappings.put(id, clazz);
 			this.classIdMappings.put(clazz, id);
 		});
+	}
+
+	/**
+	 * Specify the trusted Java packages for deserialization. By default, any
+	 * package is accepted; use this setter for untrusted use cases.
+	 * <p>Array type ids (for example {@code [Lcom.example.Foo;}) are checked
+	 * against the package of their element type.
+	 * @param trustedPackages the trusted Java packages for deserialization
+	 * @since 5.3.39.1
+	 */
+	public void setTrustedPackages(String... trustedPackages) {
+		this.trustedPackages = trustedPackages.clone();
+	}
+
+	private boolean isTrustedPackage(String requestedType) {
+		if (this.trustedPackages != null) {
+			String packageName = ClassUtils.getPackageName(requestedType);
+			int lastBracketIndex = packageName.lastIndexOf('[');
+			if (lastBracketIndex != -1 && packageName.length() > lastBracketIndex + 1 &&
+					packageName.charAt(lastBracketIndex + 1) == 'L') {
+				packageName = packageName.substring(lastBracketIndex + 2);
+			}
+			for (String trustedPackage : this.trustedPackages) {
+				if (packageName.equals(trustedPackage)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return true;
 	}
 
 	@Override
@@ -459,6 +496,10 @@ public class MappingJackson2MessageConverter implements SmartMessageConverter, B
 		Class<?> mappedClass = this.idClassMappings.get(typeId);
 		if (mappedClass != null) {
 			return this.objectMapper.constructType(mappedClass);
+		}
+		if (!isTrustedPackage(typeId)) {
+			throw new MessageConversionException("The class '" + typeId + "' is not in the trusted packages: " +
+					Arrays.toString(this.trustedPackages));
 		}
 		try {
 			Class<?> typeClass = ClassUtils.forName(typeId, this.beanClassLoader);
