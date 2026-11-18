@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Unit tests for {@link AntPathMatcher}.
@@ -703,6 +705,20 @@ class AntPathMatcherTests {
 	@Test // gh-23297
 	void isPatternWithNullPath() {
 		assertThat(pathMatcher.isPattern(null)).isFalse();
+	}
+
+	@Test // CVE-2026-41848
+	void matchWithCatastrophicBacktrackingPatternFailsFast() {
+		String path = "/" + String.join("", Collections.nCopies(30, "a")) + "!";
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathMatcher.match("/{name:(?:.*a){10}}", path))
+				.withMessageContaining("Too many character access attempts");
+	}
+
+	@Test // CVE-2026-41848
+	void matchWithRegularPatternsStillWorks() {
+		assertThat(pathMatcher.match("/{name:(?:.*a){2}}", "/xaya")).isTrue();
+		assertThat(pathMatcher.match("/{name:(?:.*a){2}}", "/xaya!")).isFalse();
 	}
 
 }
