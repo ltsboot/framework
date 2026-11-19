@@ -136,3 +136,6 @@ Behaviour changes (CVE-2026-41848): `AntPathMatcher` only changes behaviour for 
 Behaviour changes: CVE-2026-41851 - SpEL `matches` caches at most 256 compiled patterns per parser instance (LRU eviction); the `OperatorMatches(ConcurrentMap, ...)` constructor ignores the supplied map.
 
 Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ...)` constructor now ignores the passed map and uses an internal bounded LRU cache (256 patterns), as upstream 6.2.19; honouring a caller-supplied unbounded map would reintroduce the vulnerability. Operation tracking from the CVE-2026-41850 fix is NOT included (doc-mitigation).
+| spring-expression/src/main/java/org/springframework/expression/spel/support/ReflectivePropertyAccessor.java | `findGetterForProperty` ignores `void`-returning methods (get*/is*/plain-name) so they are not treated as readable properties; reuse the suffix array | CVE-2026-41852 |
+
+Behaviour changes (CVE-2026-41852): a property whose only matching accessor is a `void` zero-arg method (e.g. `getInvalid()`) is no longer readable via `ReflectivePropertyAccessor`; it now yields `PROPERTY_OR_FIELD_NOT_READABLE`.
