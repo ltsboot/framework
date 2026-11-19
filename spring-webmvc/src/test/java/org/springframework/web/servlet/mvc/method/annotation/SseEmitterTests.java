@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +25,13 @@ import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.http.MediaType;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event;
 
 
@@ -95,6 +99,47 @@ public class SseEmitterTests {
 		this.handler.assertObject(2, "\ndata:", TEXT_PLAIN_UTF8);
 		this.handler.assertObject(3, "bar");
 		this.handler.assertObject(4, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\n", "\r", "\r\n"})
+	public void sendEventWithMultiline(String newLine) throws Exception {
+		this.emitter.send(event().data("foo" + newLine + "bar" + newLine + "baz"));
+		this.handler.assertSentObjectCount(3);
+		this.handler.assertObject(0, "data:", TEXT_PLAIN_UTF8);
+		this.handler.assertObject(1, "foo\ndata:bar\ndata:baz");
+		this.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\n", "\r", "\r\n"})
+	public void sendEventWithMultilineAndMediaType(String newLine) throws Exception {
+		this.emitter.send(event().data("foo" + newLine + "bar", MediaType.TEXT_PLAIN));
+		this.handler.assertSentObjectCount(3);
+		this.handler.assertObject(0, "data:", TEXT_PLAIN_UTF8);
+		this.handler.assertObject(1, "foo\ndata:bar", MediaType.TEXT_PLAIN);
+		this.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\n", "\r", "\r\n"})
+	public void sendEventWithMultilineComment(String newLine) throws Exception {
+		this.emitter.send(event().comment("foo" + newLine + "data:bar").data("x"));
+		this.handler.assertObject(0, ":foo\n:data:bar\ndata:", TEXT_PLAIN_UTF8);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\n", "\r", "\r\n"})
+	public void rejectInvalidId(String newLine) {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				this.emitter.send(event().id("first" + newLine + "second")));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\n", "\r", "\r\n"})
+	public void rejectInvalidName(String newLine) {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				this.emitter.send(event().name("first" + newLine + "second")));
 	}
 
 	@Test
