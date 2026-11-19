@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,6 +57,9 @@ import org.springframework.lang.Nullable;
  */
 public class ContentCachingRequestWrapper extends HttpServletRequestWrapper {
 
+	private static final int MAX_INITIAL_CAPACITY = 64 * 1024;
+
+
 	private final ByteArrayOutputStream cachedContent;
 
 	@Nullable
@@ -75,7 +79,9 @@ public class ContentCachingRequestWrapper extends HttpServletRequestWrapper {
 	public ContentCachingRequestWrapper(HttpServletRequest request) {
 		super(request);
 		int contentLength = request.getContentLength();
-		this.cachedContent = new ByteArrayOutputStream(contentLength >= 0 ? contentLength : 1024);
+		// Content-Length is client-controlled: use it only as a bounded sizing hint
+		this.cachedContent = new ByteArrayOutputStream(
+				contentLength >= 0 ? Math.min(contentLength, MAX_INITIAL_CAPACITY) : 1024);
 		this.contentCacheLimit = null;
 	}
 

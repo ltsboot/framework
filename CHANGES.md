@@ -170,3 +170,4 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
 Behaviour change (HARDEN-4): the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
 
 Behaviour changes (CVE-2026-22741): `EncodedResourceResolver` now selects an encoded variant only when the (lower-cased, q-value stripped) Accept-Encoding token equals a configured coding; headers such as `xgzip` no longer match `gzip`. Token order of the request now drives the preference order (as upstream 6.2.18), instead of the order of the configured contentCodings. Note: q=0 is still not honoured (same as upstream).
+| spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
