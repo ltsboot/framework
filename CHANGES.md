@@ -108,3 +108,9 @@ Behaviour changes (CVE-2026-41842): file-name/content version strategies remove 
 ### Behaviour changes
 
 - CVE-2026-41844: when no view name is specified, the default view name derived from the request path is no longer allowed to start with `redirect:` (MVC and WebFlux) or `forward:` (MVC only, including after a configured prefix is applied); such requests fail with HTTP 400 instead of triggering a redirect/forward (open redirect). Paths that merely contain the prefix after a directory segment are unchanged.
+| spring-web/src/main/java/org/springframework/web/util/JavaScriptUtils.java | `javaScriptEscape` now escapes the backtick as the six-character sequence `\u0060` and the dollar sign as `\u0024` (template-literal injection) | CVE-2026-41845 |
+| spring-web/src/test/java/org/springframework/web/util/JavaScriptUtilsTests.java | Regression tests for backtick/`$` escaping | CVE-2026-41845 |
+
+### Behaviour changes
+
+- CVE-2026-41845: `JavaScriptUtils.javaScriptEscape` (and callers: JSP tags with `javaScriptEscape`, SockJS html-file transport) now emits `\u0060` for the backtick and `\u0024` for the dollar sign, preventing template-literal injection (`${...}`). Output decodes to the same characters inside JavaScript string literals; code that compares escaped output literally will see the difference.
