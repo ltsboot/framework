@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,13 +18,19 @@
 package org.springframework.web.servlet.function;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.handler.PathPatternsTestUtils;
 
@@ -94,6 +101,23 @@ class PathResourceLookupFunctionTests {
 		assertThat(result.isPresent()).isTrue();
 
 		assertThat(result.get().getFile()).isEqualTo(defaultResource.getFile());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/..%2f%2f..%2f%2fsecret.txt", "sub/..%5c%5c..%5c%5csecret.txt",
+			"sub/.%2e%2f%2f.%2e%2f%2fsecret.txt", "%2e%2e%2fsecret.txt", "sub/%2e%2e/%2e%2e/secret.txt"})
+	void encodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		FileSystemResource location = new FileSystemResource(root.toFile().getPath() + "/");
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+		ServerRequest request = initRequest("GET", "/resources/" + path);
+
+		Optional<Resource> result = function.apply(request);
+		assertThat(result).isEmpty();
 	}
 
 	private ServerRequest initRequest(String httpMethod, String requestUri) {

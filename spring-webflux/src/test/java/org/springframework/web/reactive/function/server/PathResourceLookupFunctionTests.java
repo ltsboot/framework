@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,15 +19,23 @@ package org.springframework.web.reactive.function.server;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
 
@@ -120,6 +129,25 @@ public class PathResourceLookupFunctionTests {
 						return false;
 					}
 				})
+				.expectComplete()
+				.verify();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"sub/..%2f%2f..%2f%2fsecret.txt", "sub/..%5c%5c..%5c%5csecret.txt",
+			"sub/.%2e%2f%2f.%2e%2f%2fsecret.txt", "%2e%2e%2fsecret.txt", "sub/%2e%2e/%2e%2e/secret.txt"})
+	public void encodedTraversalWithFileSystemResource(String path, @TempDir Path tempDir) throws Exception {
+		Path root = Files.createDirectories(tempDir.resolve("public"));
+		Files.createDirectories(root.resolve("sub"));
+		Files.write(root.resolve("ok.txt"), "ok".getBytes());
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+
+		FileSystemResource location = new FileSystemResource(root.toFile().getPath() + "/");
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+		MockServerHttpRequest mockRequest = MockServerHttpRequest.method(HttpMethod.GET, URI.create("https://localhost/resources/" + path)).build();
+		ServerRequest request = new DefaultServerRequest(MockServerWebExchange.from(mockRequest), Collections.emptyList());
+
+		StepVerifier.create(function.apply(request))
 				.expectComplete()
 				.verify();
 	}
