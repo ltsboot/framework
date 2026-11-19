@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.web.reactive.function.server
 
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatExceptionOfType
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.ClassPathResource
@@ -23,10 +25,12 @@ import org.springframework.http.HttpHeaders.*
 import org.springframework.http.HttpMethod.*
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType.*
+import org.springframework.web.reactive.function.server.support.ServerRequestWrapper
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest.*
 import org.springframework.web.testfixture.server.MockServerWebExchange
 import reactor.core.publisher.Mono
 import reactor.test.StepVerifier
+import java.security.Principal
 
 /**
  * Tests for [RouterFunctionDsl].
@@ -153,6 +157,30 @@ class RouterFunctionDslTests {
 		}
 	}
 
+
+	@Test
+	fun filterPassesReplacedRequestToHandler() {
+		val mockRequest = post("https://example.com/filter").build()
+		val request = DefaultServerRequest(MockServerWebExchange.from(mockRequest), emptyList())
+		val router = router {
+			POST("/filter") { req ->
+				req.principal().flatMap {
+					assertThat(it.name).isEqualTo("foo")
+					ServerResponse.ok().build()
+				}
+			}
+			filter { req, next ->
+				next(PrincipalOverridingRequest(req))
+			}
+		}
+		StepVerifier.create(router.route(request).flatMap { it.handle(request) })
+				.expectNextCount(1)
+				.verifyComplete()
+	}
+
+	private class PrincipalOverridingRequest(delegate: ServerRequest) : ServerRequestWrapper(delegate) {
+		override fun principal(): Mono<out Principal> = Mono.just(Principal { "foo" })
+	}
 
 	private fun sampleRouter() = router {
 		(GET("/foo/") or GET("/foos/")) { req -> handle(req) }

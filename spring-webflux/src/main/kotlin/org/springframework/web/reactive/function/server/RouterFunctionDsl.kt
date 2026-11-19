@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -652,7 +653,7 @@ class RouterFunctionDsl internal constructor (private val init: RouterFunctionDs
 	fun filter(filterFunction: (ServerRequest, (ServerRequest) -> Mono<ServerResponse>) -> Mono<ServerResponse>) {
 		builder.filter { request, next ->
 			filterFunction(request) {
-				next.handle(request)
+				next.handle(it)
 			}
 		}
 	}

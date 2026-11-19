@@ -124,3 +124,4 @@ Behaviour changes (CVE-2026-41842): file-name/content version strategies remove 
 - CVE-2026-41846: JSP form tags (`<form:*>`) now HTML-escape the `cssClass`, `cssErrorClass` and `cssStyle`
   attribute values (subject to the tag's `htmlEscape` setting / `defaultHtmlEscape` context param). Values that
   contained HTML special characters were previously written raw.
+| spring-webflux/src/main/kotlin/org/springframework/web/reactive/function/server/RouterFunctionDsl.kt | `filter` passes the (possibly replaced) request to the next handler (`next.handle(it)`); test added in RouterFunctionDslTests.kt | CVE-2026-41847 |
