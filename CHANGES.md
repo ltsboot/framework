@@ -4,6 +4,8 @@
 
 All files changed relative to the base tag are listed here.
 
+### Changed files
+
 | File | Change | CVE/Issue |
 |---|---|---|
 | spring-webmvc/src/main/java/org/springframework/web/servlet/function/PathResourceLookupFunction.java | Validate decoded request paths (backslash, duplicate slashes, leading control chars) and decode with UriUtils for non-UrlResource locations; ServletContextResource check | CVE-2024-38816 |
@@ -18,15 +20,6 @@ All files changed relative to the base tag are listed here.
 | spring-webflux/src/test/java/org/springframework/web/reactive/function/server/PathResourceLookupFunctionTests.java | Regression test: double-encoded traversal with FileSystemResource | CVE-2024-38819 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/resource/ResourceHttpRequestHandlerTests.java | Regression test: double-encoded traversal; removed one mock-resolver assertion superseded by early normalization | CVE-2024-38819 |
 | spring-webflux/src/test/java/org/springframework/web/reactive/resource/ResourceWebHandlerTests.java | Same as above | CVE-2024-38819 |
-
-Behaviour changes (CVE-2024-38816): `RouterFunctions.resources()` now rejects request paths whose URL-decoded form is
-invalid after normalisation (e.g. `..%2f%2f..%2f%2f`) and decodes the path exactly once with `UriUtils` for
-non-`UrlResource` locations; a new `protected processPath` method also replaces backslashes and duplicate slashes.
-
-
-Behaviour changes (CVE-2024-38819): `processPath` now URL-decodes (twice at most) and normalizes the path before
-validation, so encoded/double-encoded `../` sequences are collapsed or rejected; a path with a malformed `%` escape
-is rejected (404). Request paths containing a literal `%` that is not a valid escape no longer resolve.
 | spring-context/src/main/java/org/springframework/validation/DataBinder.java | `setDisallowedFields`/`isAllowed` lower-case with `Locale.ROOT` instead of the default locale (Turkish dotless-i bypass of disallowed fields) | CVE-2024-38820 |
 | spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression test with Turkish default locale | CVE-2024-38820 |
 | spring-web/src/main/java/org/springframework/http/converter/ByteArrayHttpMessageConverter.java | `readInternal` no longer pre-allocates a buffer sized by the client-declared `Content-Length` (own fix derived from public 6.x code) | CVE-2024-38828 |
@@ -35,26 +28,16 @@ is rejected (404). Request paths containing a literal `%` that is not a valid es
 | spring-core/src/test/java/org/springframework/util/PatternMatchUtilsTests.java | Ignore-case match tests | CVE-2025-22233 |
 | spring-context/src/main/java/org/springframework/validation/DataBinder.java | Disallowed field patterns are stored in canonical form only (no lower-casing); `isAllowed` uses `PatternMatchUtils.simpleMatchIgnoreCase`; supersedes the CVE-2024-38820 `Locale.ROOT` change (apply after it) | CVE-2025-22233 |
 | spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression test for mixed-case disallowed patterns | CVE-2025-22233 |
-
-Behaviour changes (CVE-2025-22233): `DataBinder.getDisallowedFields()` now returns patterns as given (canonical, not lower-cased); subclasses overriding `setDisallowedFields`/`isAllowed` must account for case-insensitive matching in `isAllowed`.
 | spring-core/src/main/java/org/springframework/util/StringUtils.java | `uriDecode` no longer truncates non-encoded non-ASCII chars to their low byte (only `%xy` runs are decoded) | CVE-2025-41242 |
 | spring-core/src/test/java/org/springframework/util/StringUtilsTests.java | Regression tests for `uriDecode` | CVE-2025-41242 |
 | spring-web/src/test/java/org/springframework/web/util/UriUtilsTests.java | Regression tests for `UriUtils.decode` with non-ASCII chars | CVE-2025-41242 |
-
-Behaviour changes: `StringUtils.uriDecode` / `UriUtils.decode` now leave raw (non-`%`) characters unchanged instead of truncating chars above U+00FF (e.g. U+012E became `.`). Malformed `%` sequences still throw `IllegalArgumentException`.
 | spring-core/src/main/java/org/springframework/core/annotation/AnnotationsScanner.java | `hasSameGenericTypeParameters` uses `ResolvableType.toClass()` instead of `resolve()` so overrides with unresolved generics are detected | CVE-2025-41249 |
 | spring-core/src/test/java/org/springframework/core/annotation/MergedAnnotationsTests.java | Regression test: annotation on generic interface method found via overriding method with unresolved generic | CVE-2025-41249 |
 | spring-web/src/main/java/org/springframework/web/method/HandlerMethod.java | `isOverrideFor` (5.3 equivalent of upstream `AnnotatedMethod`) uses `ResolvableType.toClass()` instead of `resolve()` | CVE-2025-41249 |
 | spring-web/src/test/java/org/springframework/web/method/HandlerMethodTests.java | New regression test: parameter/method annotations on generic interface method found for `HandlerMethod` | CVE-2025-41249 |
-
-Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable, @PreAuthorize, and parameter annotations on web handler methods) declared on generic interface/superclass methods are now applied to overriding methods whose parameter types are unresolved generics; previously they were silently ignored. Applications may observe newly enforced transaction, caching or security behaviour.
 | spring-websocket/src/main/java/org/springframework/web/socket/messaging/StompSubProtocolHandler.java | Track per-session state created on CONNECT/STOMP; reject any other client frame for a session without a successful CONNECT; remove the session when CONNECT is not sent | CVE-2025-41254 |
 | spring-websocket/src/test/java/org/springframework/web/socket/messaging/StompSubProtocolHandlerTests.java | Regression tests for frames sent before (or after a failed) CONNECT | CVE-2025-41254 |
 | spring-websocket/src/test/java/org/springframework/web/socket/config/annotation/WebSocketMessageBrokerConfigurationSupportTests.java, spring-websocket/src/test/java/org/springframework/web/socket/messaging/StompWebSocketIntegrationTests.java | Send CONNECT before SEND | CVE-2025-41254 |
-
-### Behaviour changes
-
-- CVE-2025-41254: `StompSubProtocolHandler` now answers a STOMP ERROR frame ("Unknown session") to any client frame other than CONNECT/STOMP received for a WebSocket session that has not completed CONNECT (or whose CONNECT was not sent to the channel, which also stops processing of the remaining frames in that WebSocket message). Clients that skip CONNECT (non-compliant with the STOMP protocol) will no longer work.
 | spring-web/src/main/java/org/springframework/http/codec/ServerSentEvent.java | `Builder.id()`/`event()` reject values containing `\n` or `\r` (`IllegalArgumentException`) | CVE-2026-22735 |
 | spring-web/src/main/java/org/springframework/http/codec/ServerSentEventHttpMessageWriter.java | String data and comments: `\n`, `\r` and `\r\n` all become a new `data:`/`:` line | CVE-2026-22735 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/mvc/method/annotation/SseEmitter.java | `id()`/`name()` reject `\n`/`\r`; String data and comments escape `\n`, `\r`, `\r\n` into `data:`/`:` lines | CVE-2026-22735 |
@@ -62,28 +45,12 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
 | spring-web/src/test/java/org/springframework/http/codec/ServerSentEventHttpMessageWriterTests.java | Regression tests for CR/CRLF in data and comments | CVE-2026-22735 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/mvc/method/annotation/SseEmitterTests.java | Regression tests for CR/LF in id/name/comment/data | CVE-2026-22735 |
 | src/checkstyle/header.txt | Accept `20xx-present` for the original-authors line so copied upstream test headers stay verbatim (Apache 2.0 §4c) | CVE-2026-22735 |
-
-### Behaviour changes (CVE-2026-22735)
-- `ServerSentEvent.builder().id(..)`/`.event(..)` and `SseEmitter.event().id(..)`/`.name(..)` now throw `IllegalArgumentException` if the value contains `\n` or `\r` (upstream behaviour; no escaping).
-- Multi-line String data and comments are split into one `data:`/`:` line per line break, treating `\r` and `\r\n` like `\n`. In `SseEmitter` (MVC), String data with line breaks was previously sent verbatim (no `data:` prefix) and is now prefixed per line, matching WebFlux.
 | spring-webmvc/.../servlet/view/script/ScriptTemplateView.java | `getResource` normalises the location, rejects invalid locations (`../`, WEB-INF/META-INF, URLs, encoded variants) and requires the resource to lie under the resource loader path (inline port of upstream 317a1f9909 and the URL-check widening of 38a35e0c4f, no shared helper) | CVE-2026-22737 |
 | spring-webflux/.../reactive/result/view/script/ScriptTemplateView.java | Same as above | CVE-2026-22737 |
 | ScriptTemplateViewResourceTests (webmvc, webflux, new) + webjars test resource | Regression tests for resource lookup (traversal, URL forms, META-INF/WebJar configuration); not disabled on JDK 15+ | CVE-2026-22737 |
-
-### Behaviour changes
-
-- CVE-2026-22737: `ScriptTemplateView` (MVC and WebFlux) no longer resolves script/template locations containing `../`
-  (also encoded), `WEB-INF`/`META-INF`, or URL forms (any location containing `:` that is a URL or has a `classpath:`,
-  `file:` or `url:` prefix, with or without a leading slash), nor resources that resolve outside the configured
-  resource loader path. Leading/duplicate slashes and backslashes are normalised.
-- WebJars: `scripts` configured as `/META-INF/resources/webjars/...` (the form suggested by the
-  `ScriptTemplateConfigurer` javadoc) and `classpath:`/`file:` script or template locations now fail with
-  `Script resource [...] not found` / `Template resource [...] not found`, identical to upstream 6.2.x. Do not rely on
-  those forms; configure the resource loader path instead and use plain relative paths, e.g.
-  `configurer.setResourceLoaderPath("classpath:/META-INF/resources/webjars/")` with
-  `configurer.setScripts("mustache/mustache.js")` (covered by `ScriptTemplateViewResourceTests`).
 | spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartHttpMessageReader.java | readMono deletes already-collected parts (temp files) when the collected map is discarded (error/cancel) | CVE-2026-22740 |
 | spring-web/src/test/java/org/springframework/http/codec/multipart/MultipartHttpMessageReaderTests.java | new regression test (added file) | CVE-2026-22740 |
+| spring-webmvc/.../servlet/resource/EncodedResourceResolver.java, spring-webflux/.../reactive/resource/EncodedResourceResolver.java, and both CachingResourceResolver.java | Accept-Encoding is parsed once by a new package-private `parseAcceptEncoding(request/exchange)` and matched by exact token (previously substring match) in the encoded resolver and in the cache key | CVE-2026-22741 |
 | spring-core/src/main/java/org/springframework/core/io/FileSystemResource.java | `isReadable()` checks `File.exists()` before `canRead()` | CVE-2026-22745 |
 | spring-core/src/test/java/org/springframework/core/io/ResourceTests.java | Regression tests for `isReadable()` call order | CVE-2026-22745 |
 | spring-websocket/.../adapter/AbstractWebSocketSession.java | `idGenerator` is now `JdkIdGenerator` (SecureRandom-based UUIDs) instead of `AlternativeJdkIdGenerator` | CVE-2026-41838 |
@@ -91,58 +58,95 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
 | spring-web/src/main/java/org/springframework/http/codec/multipart/PartGenerator.java | `CreateFileState.canRequest()` returns false so no new token is requested while the temp file is being created | CVE-2026-41840 |
 | spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartParser.java | `HeadersState` moves to `DisposedState` (releasing the buffer) when the max headers size is exceeded | CVE-2026-41840 |
 | spring-webmvc/.../servlet/resource/CachingResourceResolver.java, spring-webflux/.../reactive/resource/CachingResourceResolver.java | Cache key for resolved resources now includes the resource locations; new protected `computeKey(request/exchange, path, locations)` (`@since 5.3.39.1`), old two-argument overload deprecated and no longer called | CVE-2026-41841 |
-| spring-webmvc/.../servlet/resource/EncodedResourceResolver.java, spring-webflux/.../reactive/resource/EncodedResourceResolver.java, and both CachingResourceResolver.java | Accept-Encoding is parsed once by a new package-private `parseAcceptEncoding(request/exchange)` and matched by exact token (previously substring match) in the encoded resolver and in the cache key | CVE-2026-22741 |
-
-Behaviour changes (CVE-2026-41841): the resolved-resource cache key format changes (`resolvedResource:<locationsHash>:<path>`), so existing cache entries are not reused after upgrade. Subclasses that only override the deprecated `computeKey(request, path)` are no longer consulted by `resolveResourceInternal`; they must override the three-argument overload (same as upstream 6.2.19).
 | spring-webmvc/.../servlet/resource/AbstractVersionStrategy.java | `FileNameVersionPathStrategy.removeVersion` removes only the last occurrence of the version string | CVE-2026-41842 |
 | spring-webflux/.../reactive/resource/AbstractFileNameVersionStrategy.java | `removeVersion` removes only the last occurrence of the version string | CVE-2026-41842 |
 | spring-webmvc/.../servlet/resource/VersionResourceResolver.java, ResourceHandlerUtils.java (new, package-private) | Reject (return null) a version-stripped path that is empty or fails the handler's isInvalidPath/isInvalidEncodedPath checks, before calling the resolver chain | CVE-2026-41842 |
 | spring-webflux/.../reactive/resource/VersionResourceResolver.java, ResourceHandlerUtils.java (new, package-private) | Same guard (returns Mono.empty()) | CVE-2026-41842 |
 | (same change) | The post-removeVersion path guard also fixes the path traversal advisory GHSA-72pg-x5f8-j25j | CVE-2026-41843 |
-
-Behaviour changes (CVE-2026-41842): file-name/content version strategies remove only the last "-<version>" occurrence; versioned requests whose version-stripped path is empty or invalid now resolve to not-found without reaching the resolver chain.
 | spring-webmvc/src/main/java/org/springframework/web/servlet/view/DefaultRequestToViewNameTranslator.java | `getViewName` rejects default view names starting with `redirect:` or `forward:` with a 400 `ResponseStatusException` | CVE-2026-41844 |
 | spring-webflux/src/main/java/org/springframework/web/reactive/result/view/ViewResolutionResultHandler.java | Default view name derived from the request path is rejected with a 400 `ResponseStatusException` when it starts with `redirect:` | CVE-2026-41844 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/view/DefaultRequestToViewNameTranslatorTests.java | Regression tests for rejected `redirect:`/`forward:` prefixes | CVE-2026-41844 |
 | spring-webflux/src/test/java/org/springframework/web/reactive/result/view/ViewResolutionResultHandlerTests.java | Regression test for rejected `redirect:` prefix | CVE-2026-41844 |
-
-### Behaviour changes
-
-- CVE-2026-41844: when no view name is specified, the default view name derived from the request path is no longer allowed to start with `redirect:` (MVC and WebFlux) or `forward:` (MVC only, including after a configured prefix is applied); such requests fail with HTTP 400 instead of triggering a redirect/forward (open redirect). Paths that merely contain the prefix after a directory segment are unchanged.
 | spring-web/src/main/java/org/springframework/web/util/JavaScriptUtils.java | `javaScriptEscape` now escapes the backtick as the six-character sequence `\u0060` and the dollar sign as `\u0024` (template-literal injection) | CVE-2026-41845 |
 | spring-web/src/test/java/org/springframework/web/util/JavaScriptUtilsTests.java | Regression tests for backtick/`$` escaping | CVE-2026-41845 |
-
-### Behaviour changes
-
-- CVE-2026-41845: `JavaScriptUtils.javaScriptEscape` (and callers: JSP tags with `javaScriptEscape`, SockJS html-file transport) now emits `\u0060` for the backtick and `\u0024` for the dollar sign, preventing template-literal injection (`${...}`). Output decodes to the same characters inside JavaScript string literals; code that compares escaped output literally will see the difference.
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/AbstractHtmlElementTag.java | cssStyle, cssClass and cssErrorClass are now HTML-escaped like other attributes (honours htmlEscape) | CVE-2026-41846 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/FormTag.java | cssClass is now HTML-escaped | CVE-2026-41846 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/FormTagTests.java | Regression test for escaping of cssClass/cssStyle | CVE-2026-41846 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/InputTagTests.java | Regression test for escaping of cssClass/cssErrorClass | CVE-2026-41846 |
-
-### Behaviour changes
-
-- CVE-2026-41846: JSP form tags (`<form:*>`) now HTML-escape the `cssClass`, `cssErrorClass` and `cssStyle`
-  attribute values (subject to the tag's `htmlEscape` setting / `defaultHtmlEscape` context param). Values that
-  contained HTML special characters were previously written raw.
 | spring-webflux/src/main/kotlin/org/springframework/web/reactive/function/server/RouterFunctionDsl.kt | `filter` passes the (possibly replaced) request to the next handler (`next.handle(it)`); test added in RouterFunctionDslTests.kt | CVE-2026-41847 |
 | spring-core/src/main/java/org/springframework/util/AntPathMatcher.java | Wrap the input of regex-based segment matching in a `MaxAttemptsCharSequence` that throws `IllegalStateException` after 1,000,000 character accesses (ReDoS guard) | CVE-2026-41848 |
-
-Behaviour changes (CVE-2026-41848): `AntPathMatcher` only changes behaviour for patterns containing a user-supplied regex in a URI template variable (`{name:regex}`) whose matching needs more than 1,000,000 `charAt` calls on a single match attempt; such calls now throw `IllegalStateException("Too many character access attempts encountered during pattern matching")` instead of running for an unbounded time. Ordinary Ant patterns (`*`, `?`, `**`, `{var}`) and normal-sized regexes are unaffected; callers that previously tolerated pathological (very slow) matches will now see the exception.
 | spring-expression/src/main/java/org/springframework/expression/spel/ast/OpMultiply.java | Compute repeated-text size in `long` and reject negative/oversized results (int overflow bypassed MAX_REPEATED_TEXT_SIZE); return "" immediately for empty repeated text | CVE-2026-41849 |
 | spring-expression/.../spel/ast/OperatorMatches.java | Pattern cache is now a bounded `ConcurrentLruCache` (256 entries); added `MAX_PATTERN_CACHE_SIZE` and a `ConcurrentLruCache` constructor; the `ConcurrentMap` constructor is deprecated and its map ignored; regex length check runs before cache lookup | CVE-2026-41851 |
 | spring-expression/.../spel/standard/InternalSpelExpressionParser.java | Uses a bounded `ConcurrentLruCache` for the shared pattern cache | CVE-2026-41851 |
 | spring-expression/.../spel/EvaluationTests.java | Regression test: pattern cache stays bounded | CVE-2026-41851 |
-
-Behaviour changes: CVE-2026-41851 - SpEL `matches` caches at most 256 compiled patterns per parser instance (LRU eviction); the `OperatorMatches(ConcurrentMap, ...)` constructor ignores the supplied map.
-
-Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ...)` constructor now ignores the passed map and uses an internal bounded LRU cache (256 patterns), as upstream 6.2.19; honouring a caller-supplied unbounded map would reintroduce the vulnerability. Operation tracking from the CVE-2026-41850 fix is NOT included (doc-mitigation).
 | spring-expression/src/main/java/org/springframework/expression/spel/support/ReflectivePropertyAccessor.java | `findGetterForProperty` ignores `void`-returning methods (get*/is*/plain-name) so they are not treated as readable properties; reuse the suffix array | CVE-2026-41852 |
-
-Behaviour changes (CVE-2026-41852): a property whose only matching accessor is a `void` zero-arg method (e.g. `getInvalid()`) is no longer readable via `ReflectivePropertyAccessor`; it now yields `PROPERTY_OR_FIELD_NOT_READABLE`.
 | spring-core/src/main/java/org/springframework/util/MimeTypeUtils.java | `parseMimeType` no longer toggles quoted state on a backslash-escaped quote (quoted-pair) | CVE-2026-41853 |
 | spring-jms/.../support/converter/MappingJackson2MessageConverter.java | Add opt-in `setTrustedPackages(String...)`; type ids outside the trusted packages (incl. array element types) are rejected with `MessageConversionException` before `ClassUtils.forName` | CVE-2026-41855 |
 | spring-jms/.../support/converter/MappingJackson2MessageConverterTests.java | Regression tests for trusted/untrusted packages | CVE-2026-41855 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/view/xslt/XsltView.java | Normalize and validate the stylesheet location (reject URLs, "../", WEB-INF/META-INF, encoded variants) before resolving it; adds regression test in XsltViewTests | CVE-2026-47884 |
+| spring-webflux/src/main/java/org/springframework/web/reactive/function/server/RouterFunctions.java | RouterFunctionWebHandler answers CORS pre-flight requests with 403 instead of invoking the handler (Behaviour change: apps with no CorsWebFilter/CORS handling that relied on the handler for pre-flight now get 403) | CVE-2026-47892 |
+| spring-webflux/src/test/java/org/springframework/web/reactive/function/server/RouterFunctionsTests.java | Regression tests for pre-flight handling | CVE-2026-47892 |
+| spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+
+### Behaviour changes
+
+- **CVE-2024-38816**: `RouterFunctions.resources()` now rejects request paths whose URL-decoded form is
+  invalid after normalisation (e.g. `..%2f%2f..%2f%2f`) and decodes the path exactly once with `UriUtils` for
+  non-`UrlResource` locations; a new `protected processPath` method also replaces backslashes and duplicate slashes.
+
+- **CVE-2024-38819**: `processPath` now URL-decodes (twice at most) and normalizes the path before
+  validation, so encoded/double-encoded `../` sequences are collapsed or rejected; a path with a malformed `%` escape
+  is rejected (404). Request paths containing a literal `%` that is not a valid escape no longer resolve.
+
+- **CVE-2025-22233**: `DataBinder.getDisallowedFields()` now returns patterns as given (canonical, not lower-cased); subclasses overriding `setDisallowedFields`/`isAllowed` must account for case-insensitive matching in `isAllowed`.
+
+- **CVE-2025-41242**: `StringUtils.uriDecode` / `UriUtils.decode` now leave raw (non-`%`) characters unchanged instead of truncating chars above U+00FF (e.g. U+012E became `.`). Malformed `%` sequences still throw `IllegalArgumentException`.
+
+- **CVE-2025-41249**: annotations (e.g. @Transactional, @Cacheable, @PreAuthorize, and parameter annotations on web handler methods) declared on generic interface/superclass methods are now applied to overriding methods whose parameter types are unresolved generics; previously they were silently ignored. Applications may observe newly enforced transaction, caching or security behaviour.
+
+- **CVE-2025-41254**: `StompSubProtocolHandler` now answers a STOMP ERROR frame ("Unknown session") to any client frame other than CONNECT/STOMP received for a WebSocket session that has not completed CONNECT (or whose CONNECT was not sent to the channel, which also stops processing of the remaining frames in that WebSocket message). Clients that skip CONNECT (non-compliant with the STOMP protocol) will no longer work.
+
+- **CVE-2026-22735**: `ServerSentEvent.builder().id(..)`/`.event(..)` and `SseEmitter.event().id(..)`/`.name(..)` now throw `IllegalArgumentException` if the value contains `\n` or `\r` (upstream behaviour; no escaping).
+
+- **CVE-2026-22735**: Multi-line String data and comments are split into one `data:`/`:` line per line break, treating `\r` and `\r\n` like `\n`. In `SseEmitter` (MVC), String data with line breaks was previously sent verbatim (no `data:` prefix) and is now prefixed per line, matching WebFlux.
+
+- **CVE-2026-22737**: `ScriptTemplateView` (MVC and WebFlux) no longer resolves script/template locations containing `../`
+  (also encoded), `WEB-INF`/`META-INF`, or URL forms (any location containing `:` that is a URL or has a `classpath:`,
+  `file:` or `url:` prefix, with or without a leading slash), nor resources that resolve outside the configured
+  resource loader path. Leading/duplicate slashes and backslashes are normalised.
+
+- **CVE-2026-22737**: WebJars: `scripts` configured as `/META-INF/resources/webjars/...` (the form suggested by the
+  `ScriptTemplateConfigurer` javadoc) and `classpath:`/`file:` script or template locations now fail with
+  `Script resource [...] not found` / `Template resource [...] not found`, identical to upstream 6.2.x. Do not rely on
+  those forms; configure the resource loader path instead and use plain relative paths, e.g.
+  `configurer.setResourceLoaderPath("classpath:/META-INF/resources/webjars/")` with
+  `configurer.setScripts("mustache/mustache.js")` (covered by `ScriptTemplateViewResourceTests`).
+
+- **CVE-2026-22741**: `EncodedResourceResolver` now selects an encoded variant only when the (lower-cased, q-value stripped) Accept-Encoding token equals a configured coding; headers such as `xgzip` no longer match `gzip`. Token order of the request now drives the preference order (as upstream 6.2.18), instead of the order of the configured contentCodings. Note: q=0 is still not honoured (same as upstream).
+
+- **CVE-2026-41841**: the resolved-resource cache key format changes (`resolvedResource:<locationsHash>:<path>`), so existing cache entries are not reused after upgrade. Subclasses that only override the deprecated `computeKey(request, path)` are no longer consulted by `resolveResourceInternal`; they must override the three-argument overload (same as upstream 6.2.19).
+
+- **CVE-2026-41842**: file-name/content version strategies remove only the last "-<version>" occurrence; versioned requests whose version-stripped path is empty or invalid now resolve to not-found without reaching the resolver chain.
+
+- **CVE-2026-41844**: when no view name is specified, the default view name derived from the request path is no longer allowed to start with `redirect:` (MVC and WebFlux) or `forward:` (MVC only, including after a configured prefix is applied); such requests fail with HTTP 400 instead of triggering a redirect/forward (open redirect). Paths that merely contain the prefix after a directory segment are unchanged.
+
+- **CVE-2026-41845**: `JavaScriptUtils.javaScriptEscape` (and callers: JSP tags with `javaScriptEscape`, SockJS html-file transport) now emits `\u0060` for the backtick and `\u0024` for the dollar sign, preventing template-literal injection (`${...}`). Output decodes to the same characters inside JavaScript string literals; code that compares escaped output literally will see the difference.
+
+- **CVE-2026-41846**: JSP form tags (`<form:*>`) now HTML-escape the `cssClass`, `cssErrorClass` and `cssStyle`
+  attribute values (subject to the tag's `htmlEscape` setting / `defaultHtmlEscape` context param). Values that
+  contained HTML special characters were previously written raw.
+
+- **CVE-2026-41848**: `AntPathMatcher` only changes behaviour for patterns containing a user-supplied regex in a URI template variable (`{name:regex}`) whose matching needs more than 1,000,000 `charAt` calls on a single match attempt; such calls now throw `IllegalStateException("Too many character access attempts encountered during pattern matching")` instead of running for an unbounded time. Ordinary Ant patterns (`*`, `?`, `**`, `{var}`) and normal-sized regexes are unaffected; callers that previously tolerated pathological (very slow) matches will now see the exception.
+
+- **CVE-2026-41851**: SpEL `matches` caches at most 256 compiled patterns per parser instance (LRU eviction); the `OperatorMatches(ConcurrentMap, ...)` constructor ignores the supplied map.
+
+- **CVE-2026-41852**: a property whose only matching accessor is a `void` zero-arg method (e.g. `getInvalid()`) is no longer readable via `ReflectivePropertyAccessor`; it now yields `PROPERTY_OR_FIELD_NOT_READABLE`.
+
+- **CVE-2026-47884** (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
+
+- **HARDEN-4**: the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
 
 ### New configuration (additive public API)
 
@@ -152,22 +156,14 @@ Behaviour changes (CVE-2026-41852): a property whose only matching accessor is a
   Matching is exact on the package name (no sub-package wildcard); an empty list rejects every unmapped type id.
   Types registered via `setTypeIdMappings` are not subject to the check.
 
-### Security notice — CVE-2026-41855 (mitigated, not closed by default)
+### Security notices
+
+#### Security notice — CVE-2026-41855 (mitigated, not closed by default)
 
 Applications that consume JMS messages from untrusted or shared brokers/producers MUST call
 `MappingJackson2MessageConverter#setTrustedPackages(...)` with the exact packages of their payload types
 (no sub-package wildcards), or restrict types via `setTypeIdMappings`. Default behaviour is unchanged, as in upstream 6.2.19/7.0.x.
-| spring-webmvc/src/main/java/org/springframework/web/servlet/view/xslt/XsltView.java | Normalize and validate the stylesheet location (reject URLs, "../", WEB-INF/META-INF, encoded variants) before resolving it; adds regression test in XsltViewTests | CVE-2026-47884 |
 
-### Behaviour changes
+### Other notes
 
-- CVE-2026-47884 (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
-| spring-webflux/src/main/java/org/springframework/web/reactive/function/server/RouterFunctions.java | RouterFunctionWebHandler answers CORS pre-flight requests with 403 instead of invoking the handler (Behaviour change: apps with no CorsWebFilter/CORS handling that relied on the handler for pre-flight now get 403) | CVE-2026-47892 |
-| spring-webflux/src/test/java/org/springframework/web/reactive/function/server/RouterFunctionsTests.java | Regression tests for pre-flight handling | CVE-2026-47892 |
-| spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
-| spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
-
-Behaviour change (HARDEN-4): the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
-
-Behaviour changes (CVE-2026-22741): `EncodedResourceResolver` now selects an encoded variant only when the (lower-cased, q-value stripped) Accept-Encoding token equals a configured coding; headers such as `xgzip` no longer match `gzip`. Token order of the request now drives the preference order (as upstream 6.2.18), instead of the order of the configured contentCodings. Note: q=0 is still not honoured (same as upstream).
-| spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
+Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ...)` constructor now ignores the passed map and uses an internal bounded LRU cache (256 patterns), as upstream 6.2.19; honouring a caller-supplied unbounded map would reintroduce the vulnerability. Operation tracking from the CVE-2026-41850 fix is NOT included (doc-mitigation).
