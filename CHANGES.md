@@ -48,3 +48,10 @@ Behaviour changes: `StringUtils.uriDecode` / `UriUtils.decode` now leave raw (no
 | spring-web/src/test/java/org/springframework/web/method/HandlerMethodTests.java | New regression test: parameter/method annotations on generic interface method found for `HandlerMethod` | CVE-2025-41249 |
 
 Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable, @PreAuthorize, and parameter annotations on web handler methods) declared on generic interface/superclass methods are now applied to overriding methods whose parameter types are unresolved generics; previously they were silently ignored. Applications may observe newly enforced transaction, caching or security behaviour.
+| spring-websocket/src/main/java/org/springframework/web/socket/messaging/StompSubProtocolHandler.java | Track per-session state created on CONNECT/STOMP; reject any other client frame for a session without a successful CONNECT; remove the session when CONNECT is not sent | CVE-2025-41254 |
+| spring-websocket/src/test/java/org/springframework/web/socket/messaging/StompSubProtocolHandlerTests.java | Regression tests for frames sent before (or after a failed) CONNECT | CVE-2025-41254 |
+| spring-websocket/src/test/java/org/springframework/web/socket/config/annotation/WebSocketMessageBrokerConfigurationSupportTests.java, spring-websocket/src/test/java/org/springframework/web/socket/messaging/StompWebSocketIntegrationTests.java | Send CONNECT before SEND | CVE-2025-41254 |
+
+### Behaviour changes
+
+- CVE-2025-41254: `StompSubProtocolHandler` now answers a STOMP ERROR frame ("Unknown session") to any client frame other than CONNECT/STOMP received for a WebSocket session that has not completed CONNECT (or whose CONNECT was not sent to the channel, which also stops processing of the remaining frames in that WebSocket message). Clients that skip CONNECT (non-compliant with the STOMP protocol) will no longer work.
