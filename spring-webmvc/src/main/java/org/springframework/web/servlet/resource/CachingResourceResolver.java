@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -109,7 +110,7 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 	protected Resource resolveResourceInternal(@Nullable HttpServletRequest request, String requestPath,
 			List<? extends Resource> locations, ResourceResolverChain chain) {
 
-		String key = computeKey(request, requestPath);
+		String key = computeKey(request, requestPath, locations);
 		Resource resource = this.cache.get(key, Resource.class);
 
 		if (resource != null) {
@@ -127,14 +128,34 @@ public class CachingResourceResolver extends AbstractResourceResolver {
 		return resource;
 	}
 
+	/**
+	 * Compute the caching key for the given request and resource request path.
+	 * @deprecated as of 5.3.39.1 in favor of {@link #computeKey(HttpServletRequest, String, List)},
+	 * which also takes the resource locations into account; no longer called by this resolver
+	 */
+	@Deprecated
 	protected String computeKey(@Nullable HttpServletRequest request, String requestPath) {
+		return computeKey(request, requestPath, Collections.emptyList());
+	}
+
+	/**
+	 * Compute the caching key for the given request and resource request path
+	 * in the given resource locations.
+	 * @since 5.3.39.1
+	 */
+	protected String computeKey(@Nullable HttpServletRequest request, String requestPath, List<? extends Resource> locations) {
+		StringBuilder builder = new StringBuilder(RESOLVED_RESOURCE_CACHE_KEY_PREFIX);
+		if (!locations.isEmpty()) {
+			builder.append(Integer.toHexString(locations.hashCode())).append(':');
+		}
+		builder.append(requestPath);
 		if (request != null) {
 			String codingKey = getContentCodingKey(request);
 			if (StringUtils.hasText(codingKey)) {
-				return RESOLVED_RESOURCE_CACHE_KEY_PREFIX + requestPath + "+encoding=" + codingKey;
+				builder.append("+encoding=").append(codingKey);
 			}
 		}
-		return RESOLVED_RESOURCE_CACHE_KEY_PREFIX + requestPath;
+		return builder.toString();
 	}
 
 	@Nullable
