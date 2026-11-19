@@ -82,3 +82,5 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
   those forms; configure the resource loader path instead and use plain relative paths, e.g.
   `configurer.setResourceLoaderPath("classpath:/META-INF/resources/webjars/")` with
   `configurer.setScripts("mustache/mustache.js")` (covered by `ScriptTemplateViewResourceTests`).
+| spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartHttpMessageReader.java | readMono deletes already-collected parts (temp files) when the collected map is discarded (error/cancel) | CVE-2026-22740 |
+| spring-web/src/test/java/org/springframework/http/codec/multipart/MultipartHttpMessageReaderTests.java | new regression test (added file) | CVE-2026-22740 |
