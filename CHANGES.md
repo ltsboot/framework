@@ -139,3 +139,4 @@ Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ..
 | spring-expression/src/main/java/org/springframework/expression/spel/support/ReflectivePropertyAccessor.java | `findGetterForProperty` ignores `void`-returning methods (get*/is*/plain-name) so they are not treated as readable properties; reuse the suffix array | CVE-2026-41852 |
 
 Behaviour changes (CVE-2026-41852): a property whose only matching accessor is a `void` zero-arg method (e.g. `getInvalid()`) is no longer readable via `ReflectivePropertyAccessor`; it now yields `PROPERTY_OR_FIELD_NOT_READABLE`.
+| spring-core/src/main/java/org/springframework/util/MimeTypeUtils.java | `parseMimeType` no longer toggles quoted state on a backslash-escaped quote (quoted-pair) | CVE-2026-41853 |
