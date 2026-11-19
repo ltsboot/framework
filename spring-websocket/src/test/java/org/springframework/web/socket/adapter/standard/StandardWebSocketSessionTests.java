@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.web.socket.adapter.standard;
 
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,6 +28,9 @@ import org.mockito.Mockito;
 
 import org.springframework.core.testfixture.security.TestPrincipal;
 import org.springframework.http.HttpHeaders;
+import org.springframework.util.JdkIdGenerator;
+import org.springframework.util.ReflectionUtils;
+import org.springframework.web.socket.adapter.AbstractWebSocketSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -105,6 +110,17 @@ public class StandardWebSocketSessionTests {
 
 		assertThat(new StandardWebSocketSession(this.headers, this.attributes, null, null).getAttributes())
 				.hasSize(1).containsEntry("foo", "bar");
+	}
+
+	@Test // CVE-2026-41838
+	public void sessionIdsAreGeneratedWithSecureRandom() {
+		Field field = ReflectionUtils.findField(AbstractWebSocketSession.class, "idGenerator");
+		ReflectionUtils.makeAccessible(field);
+		assertThat(ReflectionUtils.getField(field, null)).isInstanceOf(JdkIdGenerator.class);
+
+		StandardWebSocketSession session1 = new StandardWebSocketSession(this.headers, this.attributes, null, null);
+		StandardWebSocketSession session2 = new StandardWebSocketSession(this.headers, this.attributes, null, null);
+		assertThat(session1.getId()).isNotEqualTo(session2.getId());
 	}
 
 }
