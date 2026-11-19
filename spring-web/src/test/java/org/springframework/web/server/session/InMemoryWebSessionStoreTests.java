@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +21,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -156,6 +159,48 @@ public class InMemoryWebSessionStoreTests {
 		assertThatIllegalStateException().isThrownBy(
 				this::insertSession)
 			.withMessage("Max sessions limit reached: 10000");
+	}
+
+	@Test // CVE-2026-41839: session id changed while a save() is in flight
+	public void changeSessionIdDoesNotReRegisterOldId() {
+		WebSession session = insertSession();
+		String oldId = session.getId();
+
+		// Run changeSessionId() deterministically right after save() has read the old id
+		AtomicBoolean changed = new AtomicBoolean();
+		Map<String, Object> interleaving = new ConcurrentHashMap<String, Object>() {
+			@Override
+			public Object get(Object key) {
+				interleave();
+				return super.get(key);
+			}
+
+			@Override
+			public Object put(String key, Object value) {
+				interleave();
+				return super.put(key, value);
+			}
+
+			private void interleave() {
+				if (changed.compareAndSet(false, true)) {
+					session.changeSessionId().block();
+				}
+			}
+		};
+		DirectFieldAccessor accessor = new DirectFieldAccessor(this.store);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> original = (Map<String, Object>) accessor.getPropertyValue("sessions");
+		assertThat(original).isNotNull();
+		interleaving.putAll(original);
+		accessor.setPropertyValue("sessions", interleaving);
+
+		session.save().block();
+
+		assertThat(changed).isTrue();
+		assertThat(session.getId()).isNotEqualTo(oldId);
+		assertThat(interleaving).doesNotContainKey(oldId);
+		assertThat(interleaving).containsKey(session.getId());
+		assertThat(this.store.retrieveSession(oldId).block()).isNull();
 	}
 
 	private WebSession insertSession() {
