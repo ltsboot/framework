@@ -88,3 +88,5 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
 | spring-core/src/test/java/org/springframework/core/io/ResourceTests.java | Regression tests for `isReadable()` call order | CVE-2026-22745 |
 | spring-websocket/.../adapter/AbstractWebSocketSession.java | `idGenerator` is now `JdkIdGenerator` (SecureRandom-based UUIDs) instead of `AlternativeJdkIdGenerator` | CVE-2026-41838 |
 | spring-web/src/main/java/org/springframework/web/server/session/InMemoryWebSessionStore.java | changeSessionId() and save() synchronised with a per-session lock; save() uses putIfAbsent so a stale id is not re-registered | CVE-2026-41839 |
+| spring-web/src/main/java/org/springframework/http/codec/multipart/PartGenerator.java | `CreateFileState.canRequest()` returns false so no new token is requested while the temp file is being created | CVE-2026-41840 |
+| spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartParser.java | `HeadersState` moves to `DisposedState` (releasing the buffer) when the max headers size is exceeded | CVE-2026-41840 |
