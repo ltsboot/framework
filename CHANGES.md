@@ -37,3 +37,8 @@ is rejected (404). Request paths containing a literal `%` that is not a valid es
 | spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression test for mixed-case disallowed patterns | CVE-2025-22233 |
 
 Behaviour changes (CVE-2025-22233): `DataBinder.getDisallowedFields()` now returns patterns as given (canonical, not lower-cased); subclasses overriding `setDisallowedFields`/`isAllowed` must account for case-insensitive matching in `isAllowed`.
+| spring-core/src/main/java/org/springframework/util/StringUtils.java | `uriDecode` no longer truncates non-encoded non-ASCII chars to their low byte (only `%xy` runs are decoded) | CVE-2025-41242 |
+| spring-core/src/test/java/org/springframework/util/StringUtilsTests.java | Regression tests for `uriDecode` | CVE-2025-41242 |
+| spring-web/src/test/java/org/springframework/web/util/UriUtilsTests.java | Regression tests for `UriUtils.decode` with non-ASCII chars | CVE-2025-41242 |
+
+Behaviour changes: `StringUtils.uriDecode` / `UriUtils.decode` now leave raw (non-`%`) characters unchanged instead of truncating chars above U+00FF (e.g. U+012E became `.`). Malformed `%` sequences still throw `IllegalArgumentException`.

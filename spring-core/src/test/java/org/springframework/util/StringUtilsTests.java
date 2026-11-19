@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
@@ -807,6 +809,24 @@ class StringUtilsTests {
 	})
 	void truncate(String text, String truncated) {
 		assertThat(StringUtils.truncate(text, 10)).isEqualTo(truncated);
+	}
+
+	@Test
+	void uriDecodeKeepsNonEncodedCharsUnchanged() {
+		// U+012E, U+012F and U+0125 must not be truncated to '.', '/' and '%'
+		assertThat(StringUtils.uriDecode("%20\u2019", StandardCharsets.UTF_8)).isEqualTo(" \u2019");
+		assertThat(StringUtils.uriDecode("\u012e\u012e\u012f%41", StandardCharsets.UTF_8)).isEqualTo("\u012e\u012e\u012fA");
+		assertThat(StringUtils.uriDecode("a\u0125%41", StandardCharsets.UTF_8)).isEqualTo("a\u0125A");
+		assertThat(StringUtils.uriDecode("%20\u015bp\u0159\u00ec\u0144\u0121", StandardCharsets.UTF_8)).isEqualTo(" \u015bp\u0159\u00ec\u0144\u0121");
+		assertThat(StringUtils.uriDecode("T%C5%8Dky\u014d", StandardCharsets.UTF_8)).isEqualTo("T\u014dky\u014d");
+	}
+
+	@Test
+	void uriDecodeInvalidSequences() {
+		for (String source : new String[] {"foo%2", "foo%", "%", "%zz", "%4", "%41%"}) {
+			assertThatIllegalArgumentException().as(source)
+					.isThrownBy(() -> StringUtils.uriDecode(source, StandardCharsets.UTF_8));
+		}
 	}
 
 }
