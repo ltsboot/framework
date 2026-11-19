@@ -29,3 +29,5 @@ validation, so encoded/double-encoded `../` sequences are collapsed or rejected;
 is rejected (404). Request paths containing a literal `%` that is not a valid escape no longer resolve.
 | spring-context/src/main/java/org/springframework/validation/DataBinder.java | `setDisallowedFields`/`isAllowed` lower-case with `Locale.ROOT` instead of the default locale (Turkish dotless-i bypass of disallowed fields) | CVE-2024-38820 |
 | spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression test with Turkish default locale | CVE-2024-38820 |
+| spring-web/src/main/java/org/springframework/http/converter/ByteArrayHttpMessageConverter.java | `readInternal` no longer pre-allocates a buffer sized by the client-declared `Content-Length` (own fix derived from public 6.x code) | CVE-2024-38828 |
+| spring-web/src/test/java/org/springframework/http/converter/ByteArrayHttpMessageConverterTests.java | Regression tests with forged huge `Content-Length` | CVE-2024-38828 |
