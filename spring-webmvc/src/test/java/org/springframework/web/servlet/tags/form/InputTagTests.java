@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -294,6 +295,23 @@ public class InputTagTests extends AbstractFormTagTests {
 		assertContainsAttribute(output, "type", getType());
 		assertValueAttribute(output, "Rob");
 		assertContainsAttribute(output, "class", "bad");
+	}
+
+	@Test
+	public void withErrorsAndHtmlEscaping() throws Exception {
+		this.tag.setPath("name");
+		this.tag.setCssClass("\"><script>alert(1)</script>");
+		this.tag.setCssErrorClass("\"><script>alert(2)</script>");
+
+		BeanPropertyBindingResult errors = new BeanPropertyBindingResult(this.rob, COMMAND_NAME);
+		errors.rejectValue("name", "some.code", "Default Message");
+		exposeBindingResult(errors);
+
+		assertThat(this.tag.doStartTag()).isEqualTo(Tag.SKIP_BODY);
+
+		String output = getOutput();
+		assertThat(output).doesNotContain("<script>");
+		assertContainsAttribute(output, "class", "&quot;&gt;&lt;script&gt;alert(2)&lt;/script&gt;");
 	}
 
 	@Test
