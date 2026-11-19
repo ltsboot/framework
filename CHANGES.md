@@ -84,3 +84,5 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
   `configurer.setScripts("mustache/mustache.js")` (covered by `ScriptTemplateViewResourceTests`).
 | spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartHttpMessageReader.java | readMono deletes already-collected parts (temp files) when the collected map is discarded (error/cancel) | CVE-2026-22740 |
 | spring-web/src/test/java/org/springframework/http/codec/multipart/MultipartHttpMessageReaderTests.java | new regression test (added file) | CVE-2026-22740 |
+| spring-core/src/main/java/org/springframework/core/io/FileSystemResource.java | `isReadable()` checks `File.exists()` before `canRead()` | CVE-2026-22745 |
+| spring-core/src/test/java/org/springframework/core/io/ResourceTests.java | Regression tests for `isReadable()` call order | CVE-2026-22745 |
