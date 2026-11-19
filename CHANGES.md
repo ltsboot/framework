@@ -93,3 +93,10 @@ Behaviour change (CVE-2025-41249): annotations (e.g. @Transactional, @Cacheable,
 | spring-webmvc/.../servlet/resource/CachingResourceResolver.java, spring-webflux/.../reactive/resource/CachingResourceResolver.java | Cache key for resolved resources now includes the resource locations; new protected `computeKey(request/exchange, path, locations)` (`@since 5.3.39.1`), old two-argument overload deprecated and no longer called | CVE-2026-41841 |
 
 Behaviour changes (CVE-2026-41841): the resolved-resource cache key format changes (`resolvedResource:<locationsHash>:<path>`), so existing cache entries are not reused after upgrade. Subclasses that only override the deprecated `computeKey(request, path)` are no longer consulted by `resolveResourceInternal`; they must override the three-argument overload (same as upstream 6.2.19).
+| spring-webmvc/.../servlet/resource/AbstractVersionStrategy.java | `FileNameVersionPathStrategy.removeVersion` removes only the last occurrence of the version string | CVE-2026-41842 |
+| spring-webflux/.../reactive/resource/AbstractFileNameVersionStrategy.java | `removeVersion` removes only the last occurrence of the version string | CVE-2026-41842 |
+| spring-webmvc/.../servlet/resource/VersionResourceResolver.java, ResourceHandlerUtils.java (new, package-private) | Reject (return null) a version-stripped path that is empty or fails the handler's isInvalidPath/isInvalidEncodedPath checks, before calling the resolver chain | CVE-2026-41842 |
+| spring-webflux/.../reactive/resource/VersionResourceResolver.java, ResourceHandlerUtils.java (new, package-private) | Same guard (returns Mono.empty()) | CVE-2026-41842 |
+| (same change) | The post-removeVersion path guard also fixes the path traversal advisory GHSA-72pg-x5f8-j25j | CVE-2026-41843 |
+
+Behaviour changes (CVE-2026-41842): file-name/content version strategies remove only the last "-<version>" occurrence; versioned requests whose version-stripped path is empty or invalid now resolve to not-found without reaching the resolver chain.

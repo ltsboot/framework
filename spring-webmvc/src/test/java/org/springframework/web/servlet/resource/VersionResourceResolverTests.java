@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -75,6 +76,22 @@ public class VersionResourceResolverTests {
 		assertThat(actual).isEqualTo(expected);
 		verify(this.chain, times(1)).resolveResource(null, file, this.locations);
 		verify(this.versionStrategy, never()).extractVersion(file);
+	}
+
+	@Test
+	public void resolveResourceRejectsInvalidPathAfterVersionRemoval() throws Exception {
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", this.versionStrategy));
+		for (String simplePath : new String[] {"", "  ", "WEB-INF/web.xml", "META-INF/MANIFEST.MF", "../secret.txt",
+				"foo/../../secret.txt", "file:/etc/passwd", "url:/foo", "..%2Fsecret.txt", "WEB-%49NF/web.xml"}) {
+			String requestPath = "request-x.css";
+			given(this.chain.resolveResource(null, requestPath, this.locations)).willReturn(null);
+			given(this.versionStrategy.extractVersion(requestPath)).willReturn("x");
+			given(this.versionStrategy.removeVersion(requestPath, "x")).willReturn(simplePath);
+
+			Resource actual = this.resolver.resolveResourceInternal(null, requestPath, this.locations, this.chain);
+			assertThat((Object) actual).as(simplePath).isNull();
+			verify(this.chain, never()).resolveResource(null, simplePath, this.locations);
+		}
 	}
 
 	@Test
