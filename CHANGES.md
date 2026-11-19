@@ -163,3 +163,7 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
 - CVE-2026-47884 (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
 | spring-webflux/src/main/java/org/springframework/web/reactive/function/server/RouterFunctions.java | RouterFunctionWebHandler answers CORS pre-flight requests with 403 instead of invoking the handler (Behaviour change: apps with no CorsWebFilter/CORS handling that relied on the handler for pre-flight now get 403) | CVE-2026-47892 |
 | spring-webflux/src/test/java/org/springframework/web/reactive/function/server/RouterFunctionsTests.java | Regression tests for pre-flight handling | CVE-2026-47892 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+
+Behaviour change (HARDEN-4): the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
