@@ -100,3 +100,11 @@ Behaviour changes (CVE-2026-41841): the resolved-resource cache key format chang
 | (same change) | The post-removeVersion path guard also fixes the path traversal advisory GHSA-72pg-x5f8-j25j | CVE-2026-41843 |
 
 Behaviour changes (CVE-2026-41842): file-name/content version strategies remove only the last "-<version>" occurrence; versioned requests whose version-stripped path is empty or invalid now resolve to not-found without reaching the resolver chain.
+| spring-webmvc/src/main/java/org/springframework/web/servlet/view/DefaultRequestToViewNameTranslator.java | `getViewName` rejects default view names starting with `redirect:` or `forward:` with a 400 `ResponseStatusException` | CVE-2026-41844 |
+| spring-webflux/src/main/java/org/springframework/web/reactive/result/view/ViewResolutionResultHandler.java | Default view name derived from the request path is rejected with a 400 `ResponseStatusException` when it starts with `redirect:` | CVE-2026-41844 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/view/DefaultRequestToViewNameTranslatorTests.java | Regression tests for rejected `redirect:`/`forward:` prefixes | CVE-2026-41844 |
+| spring-webflux/src/test/java/org/springframework/web/reactive/result/view/ViewResolutionResultHandlerTests.java | Regression test for rejected `redirect:` prefix | CVE-2026-41844 |
+
+### Behaviour changes
+
+- CVE-2026-41844: when no view name is specified, the default view name derived from the request path is no longer allowed to start with `redirect:` (MVC and WebFlux) or `forward:` (MVC only, including after a configured prefix is applied); such requests fail with HTTP 400 instead of triggering a redirect/forward (open redirect). Paths that merely contain the prefix after a directory segment are unchanged.
