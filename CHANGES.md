@@ -161,3 +161,5 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
 ### Behaviour changes
 
 - CVE-2026-47884 (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
+| spring-webflux/src/main/java/org/springframework/web/reactive/function/server/RouterFunctions.java | RouterFunctionWebHandler answers CORS pre-flight requests with 403 instead of invoking the handler (Behaviour change: apps with no CorsWebFilter/CORS handling that relied on the handler for pre-flight now get 403) | CVE-2026-47892 |
+| spring-webflux/src/test/java/org/springframework/web/reactive/function/server/RouterFunctionsTests.java | Regression tests for pre-flight handling | CVE-2026-47892 |
