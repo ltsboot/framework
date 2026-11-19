@@ -129,3 +129,10 @@ Behaviour changes (CVE-2026-41842): file-name/content version strategies remove 
 
 Behaviour changes (CVE-2026-41848): `AntPathMatcher` only changes behaviour for patterns containing a user-supplied regex in a URI template variable (`{name:regex}`) whose matching needs more than 1,000,000 `charAt` calls on a single match attempt; such calls now throw `IllegalStateException("Too many character access attempts encountered during pattern matching")` instead of running for an unbounded time. Ordinary Ant patterns (`*`, `?`, `**`, `{var}`) and normal-sized regexes are unaffected; callers that previously tolerated pathological (very slow) matches will now see the exception.
 | spring-expression/src/main/java/org/springframework/expression/spel/ast/OpMultiply.java | Compute repeated-text size in `long` and reject negative/oversized results (int overflow bypassed MAX_REPEATED_TEXT_SIZE); return "" immediately for empty repeated text | CVE-2026-41849 |
+| spring-expression/.../spel/ast/OperatorMatches.java | Pattern cache is now a bounded `ConcurrentLruCache` (256 entries); added `MAX_PATTERN_CACHE_SIZE` and a `ConcurrentLruCache` constructor; the `ConcurrentMap` constructor is deprecated and its map ignored; regex length check runs before cache lookup | CVE-2026-41851 |
+| spring-expression/.../spel/standard/InternalSpelExpressionParser.java | Uses a bounded `ConcurrentLruCache` for the shared pattern cache | CVE-2026-41851 |
+| spring-expression/.../spel/EvaluationTests.java | Regression test: pattern cache stays bounded | CVE-2026-41851 |
+
+Behaviour changes: CVE-2026-41851 - SpEL `matches` caches at most 256 compiled patterns per parser instance (LRU eviction); the `OperatorMatches(ConcurrentMap, ...)` constructor ignores the supplied map.
+
+Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ...)` constructor now ignores the passed map and uses an internal bounded LRU cache (256 patterns), as upstream 6.2.19; honouring a caller-supplied unbounded map would reintroduce the vulnerability. Operation tracking from the CVE-2026-41850 fix is NOT included (doc-mitigation).

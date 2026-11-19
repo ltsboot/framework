@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.expression.spel;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -36,6 +38,7 @@ import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.MethodFilter;
 import org.springframework.expression.ParseException;
+import org.springframework.expression.spel.ast.OperatorMatches;
 import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.SimpleEvaluationContext;
@@ -543,6 +546,22 @@ class EvaluationTests extends AbstractExpressionTests {
 			pattern += "?";
 			assertThat(pattern).hasSize(1001);
 			evaluateAndCheckError("'abc' matches '" + pattern + "'", Boolean.class, SpelMessage.MAX_REGEX_LENGTH_EXCEEDED);
+		}
+
+		@Test
+		void matchesWithManyDistinctPatternsKeepsPatternCacheBounded() throws Exception {
+			SpelExpression expr = (SpelExpression) parser.parseExpression("'abc' matches #regex");
+			StandardEvaluationContext ctx = new StandardEvaluationContext();
+			for (int i = 0; i < 1000; i++) {
+				ctx.setVariable("regex", "^abc" + i + "?$");
+				expr.getValue(ctx, Boolean.class);
+			}
+
+			Field field = OperatorMatches.class.getDeclaredField("patternCache");
+			field.setAccessible(true);
+			Object cache = field.get(expr.getAST());
+			int size = (Integer) cache.getClass().getMethod("size").invoke(cache);
+			assertThat(size).isLessThanOrEqualTo(256);
 		}
 
 	}
