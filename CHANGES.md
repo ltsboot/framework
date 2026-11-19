@@ -27,3 +27,5 @@ non-`UrlResource` locations; a new `protected processPath` method also replaces 
 Behaviour changes (CVE-2024-38819): `processPath` now URL-decodes (twice at most) and normalizes the path before
 validation, so encoded/double-encoded `../` sequences are collapsed or rejected; a path with a malformed `%` escape
 is rejected (404). Request paths containing a literal `%` that is not a valid escape no longer resolve.
+| spring-context/src/main/java/org/springframework/validation/DataBinder.java | `setDisallowedFields`/`isAllowed` lower-case with `Locale.ROOT` instead of the default locale (Turkish dotless-i bypass of disallowed fields) | CVE-2024-38820 |
+| spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression test with Turkish default locale | CVE-2024-38820 |
