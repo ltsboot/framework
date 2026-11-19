@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,18 +33,24 @@ class PatternMatchUtilsTests {
 		assertThat(PatternMatchUtils.simpleMatch("1", null)).isFalse();
 		doTest("*", "123", true);
 		doTest("123", "123", true);
+		doTestIgnoreCase("abC", "Abc");
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase(new String[] {null, "123"}, "123")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase(new String[] {"aBc"}, "AbC")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase((String) null, "")).isFalse();
 	}
 
 	@Test
 	void startsWith() {
 		doTest("get*", "getMe", true);
 		doTest("get*", "setMe", false);
+		doTestIgnoreCase("geT*", "GetMe");
 	}
 
 	@Test
 	void endsWith() {
 		doTest("*Test", "getMeTest", true);
 		doTest("*Test", "setMe", false);
+		doTestIgnoreCase("*TeSt", "getMeTesT");
 	}
 
 	@Test
@@ -53,6 +60,10 @@ class PatternMatchUtilsTests {
 		doTest("*stuff*", "stuffTest", true);
 		doTest("*stuff*", "getstuff", true);
 		doTest("*stuff*", "stuff", true);
+		doTestIgnoreCase("*stuff*", "getStuffTest");
+		doTestIgnoreCase("*stuff*", "StuffTest");
+		doTestIgnoreCase("*stuff*", "getStuff");
+		doTestIgnoreCase("*stuff*", "Stuff");
 	}
 
 	@Test
@@ -61,6 +72,8 @@ class PatternMatchUtilsTests {
 		doTest("on*Event", "onEvent", true);
 		doTest("3*3", "3", false);
 		doTest("3*3", "33", true);
+		doTestIgnoreCase("on*Event", "OnMyEvenT");
+		doTestIgnoreCase("on*Event", "OnEvenT");
 	}
 
 	@Test
@@ -101,6 +114,14 @@ class PatternMatchUtilsTests {
 
 	private void doTest(String pattern, String str, boolean shouldMatch) {
 		assertThat(PatternMatchUtils.simpleMatch(pattern, str)).isEqualTo(shouldMatch);
+		if (shouldMatch) {
+			assertThat(PatternMatchUtils.simpleMatchIgnoreCase(pattern, str)).isTrue();
+		}
+	}
+
+	private void doTestIgnoreCase(String pattern, String str) {
+		assertThat(PatternMatchUtils.simpleMatch(pattern, str)).isFalse();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase(pattern, str)).isTrue();
 	}
 
 }
