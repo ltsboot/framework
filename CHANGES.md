@@ -107,6 +107,11 @@ All files changed relative to the base tag are listed here.
 | spring-messaging/src/test/java/org/springframework/messaging/rsocket/annotation/support/MessagingRSocketTests.java | New regression tests for Payload release on early error (request and SETUP) | CVE-2026-47888 |
 | spring-webflux/src/main/java/org/springframework/web/reactive/socket/server/support/HandshakeWebSocketService.java | Invalid `Upgrade`/`Connection` handshake errors no longer echo the request headers in the exception reason/debug log | CVE-2026-47893 |
 | spring-webflux/src/test/java/org/springframework/web/reactive/socket/server/support/HandshakeWebSocketServiceTests.java | Regression tests `invalidUpgradeHeaderDoesNotExposeRequestHeaders`, `invalidConnectionHeaderDoesNotExposeRequestHeaders` | CVE-2026-47893 |
+| spring-beans/src/main/java/org/springframework/beans/AbstractNestablePropertyAccessor.java | List branch of `getPropertyValue` rejects an out-of-bounds index with `InvalidPropertyException` unless auto-grow is enabled and the index is below the limit (then `List.get` may create the element, e.g. `AutoPopulatingList`) (Behaviour change: message/cause for an out-of-range list index) | CVE-2026-59282 |
+| spring-beans/src/test/java/org/springframework/beans/BeanWrapperAutoGrowingTests.java | Regression tests for self-populating (typed and raw) lists against the auto-grow limit | CVE-2026-59282 |
+| spring-context/src/main/java/org/springframework/validation/DirectFieldBindingResult.java | New additive constructor with `autoGrowCollectionLimit` (`@since 5.3.39.1`); the limit is applied to the `DirectFieldAccessor` (Behaviour change: direct field binding no longer auto-grows beyond the `DataBinder` limit, default 256) | CVE-2026-59282 |
+| spring-context/src/main/java/org/springframework/validation/DataBinder.java | `createDirectFieldBindingResult` passes the auto-grow collection limit; Javadoc | CVE-2026-59282 |
+| spring-context/src/test/java/org/springframework/validation/DataBinderFieldAccessTests.java | Regression tests for the auto-grow limit with direct field access | CVE-2026-59282 |
 
 ### Behaviour changes
 
@@ -203,3 +208,5 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
 ### Other notes
 
 Release note (CVE-2026-41851): the deprecated `OperatorMatches(ConcurrentMap, ...)` constructor now ignores the passed map and uses an internal bounded LRU cache (256 patterns), as upstream 6.2.19; honouring a caller-supplied unbounded map would reintroduce the vulnerability. Operation tracking from the CVE-2026-41850 fix is NOT included (doc-mitigation).
+
+- **CVE-2026-59282**: `DataBinder` with direct field access (`initDirectFieldAccess()`, e.g. `@InitBinder` setups) now applies `autoGrowCollectionLimit` (default 256) to indexed paths such as `items[100000].x`; such paths now fail with `InvalidPropertyException` instead of growing the collection. `AbstractNestablePropertyAccessor` no longer relies on `List.get` throwing `IndexOutOfBoundsException` for indexes beyond the limit or with auto-grow disabled; within the limit, raw/self-populating lists (`AutoPopulatingList`) still work (the exception message changes to "Cannot get element with index N from List of size M").

@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,11 +17,14 @@
 
 package org.springframework.beans;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.util.AutoPopulatingList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -155,7 +159,68 @@ public class BeanWrapperAutoGrowingTests {
 		wrapper.setAutoGrowCollectionLimit(2);
 		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
 				wrapper.getPropertyValue("list[4]"))
-			.withRootCauseInstanceOf(IndexOutOfBoundsException.class);
+			.withMessageContaining("Cannot get element with index 4 from List of size 0");
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingListWorksWithinLimit() {
+		bean.setList(new SelfPopulatingList());
+		assertThat(wrapper.getPropertyValue("list[2]")).isInstanceOf(Bean.class);
+		assertThat(bean.getList()).hasSize(3);
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingListFailsAgainstLimit() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				wrapper.getPropertyValue("list[4]"));
+		assertThat(bean.getList()).isEmpty();
+	}
+
+	@Test
+	public void setPropertyValueSelfPopulatingListFailsAgainstLimitForNestedPath() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				wrapper.setPropertyValue("list[4].prop", "test"));
+		assertThat(bean.getList()).isEmpty();
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListWorksWithinLimit() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(3);
+		assertThat(wrapper.getPropertyValue("listNotParameterized[2]")).isInstanceOf(Bean.class);
+		assertThat(bean.getListNotParameterized()).hasSize(3);
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListFailsWithoutAutoGrow() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowNestedPaths(false);
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				wrapper.getPropertyValue("listNotParameterized[2]"))
+			.withMessageContaining("Cannot get element with index 2 from List of size 0");
+		assertThat(bean.getListNotParameterized()).isEmpty();
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListFailsAgainstLimit() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				wrapper.getPropertyValue("listNotParameterized[4]"))
+			.withMessageContaining("Cannot get element with index 4 from List of size 0");
+		assertThat(bean.getListNotParameterized()).isEmpty();
+	}
+
+	@Test
+	public void setPropertyValueAutoPopulatingRawListForNestedPath() {
+		bean.setListNotParameterized(new AutoPopulatingList<>(Bean.class));
+		wrapper.setPropertyValue("listNotParameterized[1].prop", "test");
+		assertThat(bean.getListNotParameterized()).hasSize(2);
+		assertThat(((Bean) bean.getListNotParameterized().get(1)).getProp()).isEqualTo("test");
 	}
 
 	@Test
@@ -297,6 +362,23 @@ public class BeanWrapperAutoGrowingTests {
 	public static class NestedNoDefaultConstructor {
 
 		private NestedNoDefaultConstructor() {
+		}
+	}
+
+
+	/**
+	 * A {@link List} that creates elements on demand in {@link #get(int)}
+	 * instead of throwing an {@link IndexOutOfBoundsException}.
+	 */
+	@SuppressWarnings("serial")
+	private static class SelfPopulatingList extends ArrayList<Bean> {
+
+		@Override
+		public Bean get(int index) {
+			while (size() <= index) {
+				add(new Bean());
+			}
+			return super.get(index);
 		}
 	}
 
