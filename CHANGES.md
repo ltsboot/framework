@@ -93,6 +93,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/http/codec/xml/Jaxb2XmlDecoder.java | `decode`/`split` enforce `maxInMemorySize` while aggregating the XML events of the target element (counter reset only between elements); message "Exceeded limit on max bytes per XML node" | CVE-2026-47891 |
 | spring-web/src/test/java/org/springframework/http/codec/xml/Jaxb2XmlDecoderTests.java | Regression test `decodeAsyncExceedsMaxInMemorySize` (root-typed decoding of many small child elements) | CVE-2026-47891 |
 | spring-web/src/test/java/org/springframework/http/codec/xml/XmlEventDecoderTests.java | Removed `toXMLEventsWithLimit` (limit no longer applies at this level for Aalto), as upstream | CVE-2026-47891 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/function/SseServerResponse.java | Escape "\n", "\r" and "\r\n" in data/comment values (private helper, no new public API); `id()`/`event()` reject CR/LF | CVE-2026-59313 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/function/SseServerResponseTests.java | Regression tests: CR in data/comment, CR/LF in id/event | CVE-2026-59313 |
 
 ### Behaviour changes
 
@@ -174,6 +176,9 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
   exception (`DataBufferLimitException`, new message). `XmlEventDecoder.setMaxInMemorySize` no longer limits Aalto async
   parsing used standalone (it releases each buffer at once); the non-Aalto joined path is unchanged. No public API added
   (upstream's public `ReceivedByteTracker`/`BYTE_TRACKER_HINT` are package-private here).
+- **CVE-2026-59313**: `ServerResponse.sse(...)` builders treat a lone CR (and CRLF) in `data`/`comment` values as a line
+  break (one `data:`/`:` line each, as upstream 7.0.9), and `id()`/`event()` throw `IllegalArgumentException` when the value
+  contains CR or LF. A trailing line separator now yields a final empty `data:` line (`"a\n"` previously wrote only `data:a`); empty data still writes `data:`.
 
 ### Other notes
 

@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -137,12 +138,14 @@ final class SseServerResponse extends AbstractServerResponse {
 		@Override
 		public SseBuilder id(String id) {
 			Assert.hasLength(id, "Id must not be empty");
+			assertNoLineSeparator(id);
 			return field("id", id);
 		}
 
 		@Override
 		public SseBuilder event(String eventName) {
 			Assert.hasLength(eventName, "Name must not be empty");
+			assertNoLineSeparator(eventName);
 			return field("event", eventName);
 		}
 
@@ -156,16 +159,48 @@ final class SseServerResponse extends AbstractServerResponse {
 		@Override
 		public SseBuilder comment(String comment) {
 			Assert.hasLength(comment, "Comment must not be empty");
-			String[] lines = comment.split("\n");
-			for (String line : lines) {
-				field("", line);
-			}
-			return this;
+			return field("", comment);
 		}
 
 		private SseBuilder field(String name, String value) {
-			this.builder.append(name).append(':').append(value).append('\n');
+			this.builder.append(name).append(':');
+			appendFieldValue(name, value, this.builder);
+			this.builder.append('\n');
 			return this;
+		}
+
+		private static void assertNoLineSeparator(String content) {
+			Assert.isTrue(content.indexOf('\n') == -1 && content.indexOf('\r') == -1,
+					"illegal character '\\n' or '\\r' in event content");
+		}
+
+		/**
+		 * Append the value, replacing each line separator ("\n", "\r" or "\r\n")
+		 * with a new line for the same field, so that a multi-line value cannot
+		 * break out of the current SSE field.
+		 */
+		private static void appendFieldValue(String field, String value, StringBuilder output) {
+			if (value.indexOf('\n') == -1 && value.indexOf('\r') == -1) {
+				output.append(value);
+				return;
+			}
+			String replacement = "\n" + field + ":";
+			int length = value.length();
+			for (int i = 0; i < length; i++) {
+				char c = value.charAt(i);
+				if (c == '\r') {
+					if (i + 1 < length && value.charAt(i + 1) == '\n') {
+						i++;
+					}
+					output.append(replacement);
+				}
+				else if (c == '\n') {
+					output.append(replacement);
+				}
+				else {
+					output.append(c);
+				}
+			}
 		}
 
 		@Override
@@ -181,10 +216,7 @@ final class SseServerResponse extends AbstractServerResponse {
 		}
 
 		private void writeString(String string) throws IOException {
-			String[] lines = string.split("\n");
-			for (String line : lines) {
-				field("data", line);
-			}
+			field("data", string);
 			this.builder.append('\n');
 
 			try {
