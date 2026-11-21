@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -127,7 +128,8 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 	/**
 	 * Set the max number of bytes that can be buffered by this decoder.
 	 * This is either the size of the entire input when decoding as a whole, or when
-	 * using async parsing with Aalto XML, it is the size of one top-level XML tree.
+	 * using async parsing with Aalto XML, it is the number of bytes received while
+	 * aggregating the XML events of one element of the target type.
 	 * When the limit is exceeded, {@link DataBufferLimitException} is raised.
 	 * <p>By default this is set to 256K.
 	 * @param byteCount the max number of bytes to buffer, or -1 for unlimited
@@ -158,12 +160,16 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 	public Flux<Object> decode(Publisher<DataBuffer> inputStream, ResolvableType elementType,
 			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
 
+		XmlEventDecoder.ReceivedByteTracker byteTracker =
+				new XmlEventDecoder.ReceivedByteTracker(this.maxInMemorySize);
+
 		Flux<XMLEvent> xmlEventFlux = this.xmlEventDecoder.decode(
-				inputStream, ResolvableType.forClass(XMLEvent.class), mimeType, hints);
+				inputStream, ResolvableType.forClass(XMLEvent.class), mimeType,
+				Hints.merge((hints != null ? hints : Hints.none()), XmlEventDecoder.BYTE_TRACKER_HINT, byteTracker));
 
 		Class<?> outputClass = elementType.toClass();
 		QName typeName = toQName(outputClass);
-		Flux<List<XMLEvent>> splitEvents = split(xmlEventFlux, typeName);
+		Flux<List<XMLEvent>> splitEvents = split(xmlEventFlux, typeName, byteTracker);
 
 		return splitEvents.map(events -> {
 			Object value = unmarshal(events, outputClass);
@@ -313,8 +319,10 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 	 * </li>
 	 * </ol>
 	 */
-	Flux<List<XMLEvent>> split(Flux<XMLEvent> xmlEventFlux, QName desiredName) {
-		return xmlEventFlux.handle(new SplitHandler(desiredName));
+	Flux<List<XMLEvent>> split(Flux<XMLEvent> xmlEventFlux, QName desiredName,
+			@Nullable XmlEventDecoder.ReceivedByteTracker byteTracker) {
+
+		return xmlEventFlux.handle(new SplitHandler(desiredName, byteTracker));
 	}
 
 
@@ -323,14 +331,18 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 		private final QName desiredName;
 
 		@Nullable
+		private final XmlEventDecoder.ReceivedByteTracker byteTracker;
+
+		@Nullable
 		private List<XMLEvent> events;
 
 		private int elementDepth = 0;
 
 		private int barrier = Integer.MAX_VALUE;
 
-		public SplitHandler(QName desiredName) {
+		public SplitHandler(QName desiredName, @Nullable XmlEventDecoder.ReceivedByteTracker byteTracker) {
 			this.desiredName = desiredName;
+			this.byteTracker = byteTracker;
 		}
 
 		@Override
@@ -352,9 +364,19 @@ public class Jaxb2XmlDecoder extends AbstractDecoder<Object> {
 			if (event.isEndElement()) {
 				this.elementDepth--;
 				if (this.elementDepth == this.barrier) {
-					this.barrier = Integer.MAX_VALUE;
 					Assert.state(this.events != null, "No XMLEvent List");
 					sink.next(this.events);
+					this.barrier = Integer.MAX_VALUE;
+					this.events = null;
+				}
+			}
+			if (this.byteTracker != null) {
+				if (this.events == null) {
+					this.byteTracker.reset();
+				}
+				else if (this.byteTracker.isMaxInMemorySizeExceeded()) {
+					throw new DataBufferLimitException(
+							"Exceeded limit on max bytes per XML node: " + this.byteTracker.getMaxInMemorySize());
 				}
 			}
 		}

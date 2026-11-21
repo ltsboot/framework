@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,6 +34,7 @@ import reactor.test.StepVerifier;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.testfixture.io.buffer.AbstractLeakCheckingTests;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.xml.jaxb.XmlRootElement;
@@ -95,7 +97,7 @@ public class Jaxb2XmlDecoderTests extends AbstractLeakCheckingTests {
 	@Test
 	public void splitOneBranches() {
 		Flux<XMLEvent> xmlEvents = this.xmlEventDecoder.decode(toDataBufferMono(POJO_ROOT), null, null, HINTS);
-		Flux<List<XMLEvent>> result = this.decoder.split(xmlEvents, new QName("pojo"));
+		Flux<List<XMLEvent>> result = this.decoder.split(xmlEvents, new QName("pojo"), null);
 
 		StepVerifier.create(result)
 				.consumeNextWith(events -> {
@@ -116,7 +118,7 @@ public class Jaxb2XmlDecoderTests extends AbstractLeakCheckingTests {
 	@Test
 	public void splitMultipleBranches() {
 		Flux<XMLEvent> xmlEvents = this.xmlEventDecoder.decode(toDataBufferMono(POJO_CHILD), null, null, HINTS);
-		Flux<List<XMLEvent>> result = this.decoder.split(xmlEvents, new QName("pojo"));
+		Flux<List<XMLEvent>> result = this.decoder.split(xmlEvents, new QName("pojo"), null);
 
 
 		StepVerifier.create(result)
@@ -264,6 +266,32 @@ public class Jaxb2XmlDecoderTests extends AbstractLeakCheckingTests {
 		assertThat(this.decoder.toQName(XmlTypeWithName.class)).isEqualTo(new QName("namespace", "name"));
 		assertThat(this.decoder.toQName(XmlType.class)).isEqualTo(new QName("namespace", "xmlType"));
 
+	}
+
+	@Test  // CVE-2026-47891
+	public void decodeAsyncExceedsMaxInMemorySize() {
+		// The decoded type is the root element, so all events are held in memory until
+		// the root closes. The limit must not be reset by the child elements.
+		this.decoder.setMaxInMemorySize(100);
+
+		Flux<String> chunks = Flux.concat(
+				Flux.just("<pojo>"),
+				Flux.range(0, 200).map(i -> "<foo>foofoofoo</foo>"),
+				Flux.just("</pojo>"));
+		Flux<DataBuffer> source = chunks.map(this::toDataBuffer);
+
+		Flux<Object> output = this.decoder.decode(source, ResolvableType.forClass(Pojo.class), null, HINTS);
+
+		StepVerifier.create(output)
+				.expectError(DataBufferLimitException.class)
+				.verify();
+	}
+
+	private DataBuffer toDataBuffer(String value) {
+		byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+		DataBuffer buffer = this.bufferFactory.allocateBuffer(bytes.length);
+		buffer.write(bytes);
+		return buffer;
 	}
 
 	private Mono<DataBuffer> toDataBufferMono(String value) {

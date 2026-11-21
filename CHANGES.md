@@ -89,6 +89,10 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-web/src/main/java/org/springframework/http/codec/xml/XmlEventDecoder.java | Aalto async parsing no longer enforces `maxInMemorySize` itself; it only reports received bytes to a package-private `ReceivedByteTracker` passed via a package-private hint | CVE-2026-47891 |
+| spring-web/src/main/java/org/springframework/http/codec/xml/Jaxb2XmlDecoder.java | `decode`/`split` enforce `maxInMemorySize` while aggregating the XML events of the target element (counter reset only between elements); message "Exceeded limit on max bytes per XML node" | CVE-2026-47891 |
+| spring-web/src/test/java/org/springframework/http/codec/xml/Jaxb2XmlDecoderTests.java | Regression test `decodeAsyncExceedsMaxInMemorySize` (root-typed decoding of many small child elements) | CVE-2026-47891 |
+| spring-web/src/test/java/org/springframework/http/codec/xml/XmlEventDecoderTests.java | Removed `toXMLEventsWithLimit` (limit no longer applies at this level for Aalto), as upstream | CVE-2026-47891 |
 
 ### Behaviour changes
 
@@ -163,6 +167,13 @@ All files changed relative to the base tag are listed here.
 Applications that consume JMS messages from untrusted or shared brokers/producers MUST call
 `MappingJackson2MessageConverter#setTrustedPackages(...)` with the exact packages of their payload types
 (no sub-package wildcards), or restrict types via `setTypeIdMappings`. Default behaviour is unchanged, as in upstream 6.2.19/7.0.x.
+
+- **CVE-2026-47891**: `Jaxb2XmlDecoder.setMaxInMemorySize` is now enforced with Aalto async parsing against the bytes
+  received while buffering the events of one element of the decoded type (previously the counter was reset at every
+  depth-1 element, so a root-typed or deeply nested target could buffer unbounded events). Same default (256K), same
+  exception (`DataBufferLimitException`, new message). `XmlEventDecoder.setMaxInMemorySize` no longer limits Aalto async
+  parsing used standalone (it releases each buffer at once); the non-Aalto joined path is unchanged. No public API added
+  (upstream's public `ReceivedByteTracker`/`BYTE_TRACKER_HINT` are package-private here).
 
 ### Other notes
 
