@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -182,6 +183,27 @@ class ContentDispositionTests {
 				ContentDisposition.attachment()
 						.readDate(readTime)
 						.build());
+	}
+
+	@Test  // CVE-2026-59314
+	void toStringStripsControlCharactersFromFilename() {
+		String header = ContentDisposition.attachment().filename("foo\r\nSet-Cookie: x=y\u007f.txt").build().toString();
+		assertThat(header).isEqualTo("attachment; filename=\"fooSet-Cookie: x=y.txt\"");
+	}
+
+	@Test  // CVE-2026-59314
+	void toStringStripsControlCharactersFromEncodedFilename() {
+		String header = ContentDisposition.attachment()
+				.filename("f\u00e4\r\nSet-Cookie: x=y.txt", StandardCharsets.UTF_8).build().toString();
+		assertThat(header).doesNotContain("\r", "\n");
+		assertThat(parse(header).getFilename()).isEqualTo("f\u00e4Set-Cookie: x=y.txt");
+	}
+
+	@Test  // CVE-2026-59314
+	void toStringStripsControlCharactersAndEscapesQuotesInName() {
+		String header = ContentDisposition.formData().name("a\r\n\"; filename=\"evil\"").build().toString();
+		assertThat(header).isEqualTo("form-data; name=\"a\\\"; filename=\\\"evil\\\"\"");
+		assertThat(header).doesNotContain("\r", "\n");
 	}
 
 	@Test

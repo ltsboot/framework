@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -251,16 +252,16 @@ public final class ContentDisposition {
 		}
 		if (this.name != null) {
 			sb.append("; name=\"");
-			sb.append(this.name).append('\"');
+			sb.append(escapeQuotationsInFilename(stripControlCharacters(this.name))).append('\"');
 		}
 		if (this.filename != null) {
 			if (this.charset == null || StandardCharsets.US_ASCII.equals(this.charset)) {
 				sb.append("; filename=\"");
-				sb.append(escapeQuotationsInFilename(this.filename)).append('\"');
+				sb.append(escapeQuotationsInFilename(stripControlCharacters(this.filename))).append('\"');
 			}
 			else {
 				sb.append("; filename*=");
-				sb.append(encodeFilename(this.filename, this.charset));
+				sb.append(encodeFilename(stripControlCharacters(this.filename), this.charset));
 			}
 		}
 		if (this.size != null) {
@@ -498,6 +499,22 @@ public final class ContentDisposition {
 		return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
 				c == '!' || c == '#' || c == '$' || c == '&' || c == '+' || c == '-' ||
 				c == '.' || c == '^' || c == '_' || c == '`' || c == '|' || c == '~';
+	}
+
+	private static String stripControlCharacters(String value) {
+		StringBuilder sb = null;
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			if (c <= 0x1F || c == 0x7F) {
+				if (sb == null) {
+					sb = new StringBuilder(value.length()).append(value, 0, i);
+				}
+			}
+			else if (sb != null) {
+				sb.append(c);
+			}
+		}
+		return (sb != null ? sb.toString() : value);
 	}
 
 	private static String escapeQuotationsInFilename(String filename) {

@@ -118,6 +118,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/web/bind/EscapedErrorsTests.java | Regression test: no-arg field error accessors escape | CVE-2026-59281 |
 | spring-context-support/src/main/java/org/springframework/ui/freemarker/SpringTemplateLoader.java | `findTemplateSource` returns null (template not found) for names containing a backslash (Behaviour change: see below) | CVE-2026-59280 |
 | spring-context-support/src/test/java/org/springframework/ui/freemarker/SpringTemplateLoaderTests.java | New regression test: backslash template names are rejected | CVE-2026-59280 |
+| spring-web/src/main/java/org/springframework/http/ContentDisposition.java | `toString()` strips control characters (CR, LF, 0x00-0x1F, 0x7F) from `name` and `filename`, and escapes quotes in `name` | CVE-2026-59314 |
+| spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 
 ### Behaviour changes
 
@@ -184,6 +186,9 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-59281**: `EscapedErrors.getFieldErrors()` and `getFieldError()` (no-arg) now return copies whose default message and String rejected value are HTML-escaped (consistent with `getFieldErrors(String)`/`getAllErrors()`); code that read the raw values through an `EscapedErrors` and escaped them itself will now double-escape.
 
 - **CVE-2026-59280**: `SpringTemplateLoader.findTemplateSource` now treats template names containing a backslash as not found. Templates whose names legitimately contain `\` will no longer load.
+- **CVE-2026-59314**: `ContentDisposition#toString()` (and thus `ContentDisposition.Builder` output) now silently drops
+  control characters from `name` and `filename`, and backslash-escapes `"` in `name` (as already done for `filename`),
+  preventing header/parameter injection. `parse()` is unchanged (no unescaping of `name`, as upstream 7.0.x does, was not ported).
 
 ### New configuration (additive public API)
 
