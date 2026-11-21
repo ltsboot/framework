@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/function/SseServerResponse.java | Escape "\n", "\r" and "\r\n" in data/comment values (private helper, no new public API); `id()`/`event()` reject CR/LF | CVE-2026-59313 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/function/SseServerResponseTests.java | Regression tests: CR in data/comment, CR/LF in id/event | CVE-2026-59313 |
 
 ### Behaviour changes
 
@@ -163,6 +165,10 @@ All files changed relative to the base tag are listed here.
 Applications that consume JMS messages from untrusted or shared brokers/producers MUST call
 `MappingJackson2MessageConverter#setTrustedPackages(...)` with the exact packages of their payload types
 (no sub-package wildcards), or restrict types via `setTypeIdMappings`. Default behaviour is unchanged, as in upstream 6.2.19/7.0.x.
+
+- **CVE-2026-59313**: `ServerResponse.sse(...)` builders treat a lone CR (and CRLF) in `data`/`comment` values as a line
+  break (one `data:`/`:` line each, as upstream 7.0.9), and `id()`/`event()` throw `IllegalArgumentException` when the value
+  contains CR or LF. A trailing line separator now yields a final empty `data:` line (`"a\n"` previously wrote only `data:a`); empty data still writes `data:`.
 
 ### Other notes
 
