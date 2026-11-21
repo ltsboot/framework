@@ -103,6 +103,8 @@ All files changed relative to the base tag are listed here.
 | spring-expression/.../spel/ast/OperatorPower.java | Reject `BigDecimal`/`BigInteger` power operations whose estimated result size (base bit length x exponent) exceeds a fixed 1,000,000 bits (unbounded `pow` allowed CPU/memory DoS) | CVE-2026-47886 |
 | spring-expression/.../spel/SpelMessage.java | New `MAX_BIG_POWER_RESULT_EXCEEDED` (EL1086E) | CVE-2026-47886 |
 | spring-expression/.../spel/OperatorTests.java | Regression test: oversized BigDecimal/BigInteger power is rejected | CVE-2026-47886 |
+| spring-messaging/src/main/java/org/springframework/messaging/rsocket/annotation/support/MessagingRSocket.java | `createHeaders` releases the incoming Payload (SETUP and request frames) when header creation fails early (e.g. malformed metadata/route), fixing a buffer leak | CVE-2026-47888 |
+| spring-messaging/src/test/java/org/springframework/messaging/rsocket/annotation/support/MessagingRSocketTests.java | New regression tests for Payload release on early error (request and SETUP) | CVE-2026-47888 |
 
 ### Behaviour changes
 
