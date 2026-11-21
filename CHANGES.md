@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-webflux/src/main/java/org/springframework/web/reactive/socket/server/support/HandshakeWebSocketService.java | Invalid `Upgrade`/`Connection` handshake errors no longer echo the request headers in the exception reason/debug log | CVE-2026-47893 |
+| spring-webflux/src/test/java/org/springframework/web/reactive/socket/server/support/HandshakeWebSocketServiceTests.java | Regression tests `invalidUpgradeHeaderDoesNotExposeRequestHeaders`, `invalidConnectionHeaderDoesNotExposeRequestHeaders` | CVE-2026-47893 |
 
 ### Behaviour changes
 
@@ -147,6 +149,7 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-47884** (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
 
 - **HARDEN-4**: the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
+- **CVE-2026-47893**: WebFlux `HandshakeWebSocketService` answers an invalid `Upgrade` or `Connection` header with 400 and the static reasons `Can "Upgrade" only to "WebSocket".` / `"Connection" must be "upgrade".` instead of a reason that dumped all request headers (e.g. `Authorization`); the debug log line changes the same way. Clients or tests matching the old text must be updated.
 
 ### New configuration (additive public API)
 

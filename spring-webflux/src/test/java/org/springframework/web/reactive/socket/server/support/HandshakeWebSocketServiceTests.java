@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,11 +29,13 @@ import org.springframework.web.reactive.socket.HandshakeInfo;
 import org.springframework.web.reactive.socket.WebSocketHandler;
 import org.springframework.web.reactive.socket.server.RequestUpgradeStrategy;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.ServerWebInputException;
 import org.springframework.web.testfixture.http.server.reactive.MockServerHttpRequest;
 import org.springframework.web.testfixture.server.MockServerWebExchange;
 import org.springframework.web.testfixture.server.MockWebSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -69,6 +72,34 @@ public class HandshakeWebSocketServiceTests {
 				.containsEntry("a1", "v1")
 				.containsEntry("a3", "v3")
 				.containsEntry("a5", "v5");
+	}
+
+	@Test
+	public void invalidUpgradeHeaderDoesNotExposeRequestHeaders() {
+		MockServerHttpRequest request = MockServerHttpRequest.get("/")
+				.header("upgrade", "foo")
+				.header("connection", "upgrade")
+				.header("Authorization", "Bearer secret-token")
+				.build();
+		HandshakeWebSocketService service = new HandshakeWebSocketService(new TestRequestUpgradeStrategy());
+
+		assertThatThrownBy(() -> service.handleRequest(MockServerWebExchange.from(request), mock(WebSocketHandler.class)).block())
+				.isInstanceOfSatisfying(ServerWebInputException.class, ex ->
+						assertThat(ex.getReason()).doesNotContain("secret-token").doesNotContain("Authorization"));
+	}
+
+	@Test
+	public void invalidConnectionHeaderDoesNotExposeRequestHeaders() {
+		MockServerHttpRequest request = MockServerHttpRequest.get("/")
+				.header("upgrade", "websocket")
+				.header("connection", "close")
+				.header("Authorization", "Bearer secret-token")
+				.build();
+		HandshakeWebSocketService service = new HandshakeWebSocketService(new TestRequestUpgradeStrategy());
+
+		assertThatThrownBy(() -> service.handleRequest(MockServerWebExchange.from(request), mock(WebSocketHandler.class)).block())
+				.isInstanceOfSatisfying(ServerWebInputException.class, ex ->
+						assertThat(ex.getReason()).doesNotContain("secret-token").doesNotContain("Authorization"));
 	}
 
 	private MockServerHttpRequest initHandshakeRequest() {

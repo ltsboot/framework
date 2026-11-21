@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -224,12 +225,12 @@ public class HandshakeWebSocketService implements WebSocketService, Lifecycle {
 		}
 
 		if (!"WebSocket".equalsIgnoreCase(headers.getUpgrade())) {
-			return handleBadRequest(exchange, "Invalid 'Upgrade' header: " + headers);
+			return handleBadRequest(exchange, "Can \"Upgrade\" only to \"WebSocket\".");
 		}
 
 		List<String> connectionValue = headers.getConnection();
 		if (!connectionValue.contains("Upgrade") && !connectionValue.contains("upgrade")) {
-			return handleBadRequest(exchange, "Invalid 'Connection' header: " + headers);
+			return handleBadRequest(exchange, "\"Connection\" must be \"upgrade\".");
 		}
 
 		String key = headers.getFirst(SEC_WEBSOCKET_KEY);
