@@ -89,8 +89,13 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-expression/.../spel/ast/OperatorPower.java | Reject `BigDecimal`/`BigInteger` power operations whose estimated result size (base bit length x exponent) exceeds a fixed 1,000,000 bits (unbounded `pow` allowed CPU/memory DoS) | CVE-2026-47886 |
+| spring-expression/.../spel/SpelMessage.java | New `MAX_BIG_POWER_RESULT_EXCEEDED` (EL1086E) | CVE-2026-47886 |
+| spring-expression/.../spel/OperatorTests.java | Regression test: oversized BigDecimal/BigInteger power is rejected | CVE-2026-47886 |
 
 ### Behaviour changes
+
+- **CVE-2026-47886**: SpEL `^` on `BigDecimal`/`BigInteger` operands now throws `SpelEvaluationException` (EL1086E) when base bit length x exponent exceeds 1,000,000 bits (about 300,000 decimal digits). The limit is fixed (upstream 7.0.x makes it configurable via `SpelParserConfiguration`/`spring.expression.maxBigPowerBits`; not ported to avoid a public API change).
 
 - **CVE-2024-38816**: `RouterFunctions.resources()` now rejects request paths whose URL-decoded form is
   invalid after normalisation (e.g. `..%2f%2f..%2f%2f`) and decodes the path exactly once with `UriUtils` for

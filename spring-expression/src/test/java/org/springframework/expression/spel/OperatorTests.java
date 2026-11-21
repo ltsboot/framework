@@ -29,6 +29,7 @@ import org.springframework.expression.spel.ast.Operator;
 import org.springframework.expression.spel.standard.SpelExpression;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.expression.spel.SpelMessage.MAX_BIG_POWER_RESULT_EXCEEDED;
 import static org.springframework.expression.spel.SpelMessage.MAX_CONCATENATED_STRING_LENGTH_EXCEEDED;
 import static org.springframework.expression.spel.SpelMessage.MAX_REPEATED_TEXT_SIZE_EXCEEDED;
 
@@ -600,6 +601,28 @@ class OperatorTests extends AbstractExpressionTests {
 		repeatCount = (Integer.MAX_VALUE / 2) + 1;
 		assertThat(2 * repeatCount).isNegative();
 		evaluateAndCheckError("'ab' * " + repeatCount, String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 5);
+	}
+
+	@Test
+	@Timeout(value = 5, unit = TimeUnit.SECONDS)
+	void powerOfBigNumbersExceedingResultLimit() {
+		context.setVariable("bd", new BigDecimal("12345.6789"));
+		context.setVariable("bi", BigInteger.valueOf(Long.MAX_VALUE));
+
+		// 4 is the position of the '^' (power operator)
+		evaluateAndCheckError("#bd ^ 999999999", BigDecimal.class, MAX_BIG_POWER_RESULT_EXCEEDED, 4);
+		evaluateAndCheckError("#bi ^ 999999999", BigInteger.class, MAX_BIG_POWER_RESULT_EXCEEDED, 4);
+		evaluateAndCheckError("#bi ^ 2147483647", BigInteger.class, MAX_BIG_POWER_RESULT_EXCEEDED, 4);
+	}
+
+	@Test
+	void powerOfBigNumbersWithinResultLimit() {
+		context.setVariable("bd", BigDecimal.valueOf(2));
+		context.setVariable("bi", BigInteger.valueOf(2));
+		assertThat(parser.parseExpression("#bd ^ 1000").getValue(context, BigDecimal.class))
+				.isEqualByComparingTo(new BigDecimal(BigInteger.ONE.shiftLeft(1000)));
+		assertThat(parser.parseExpression("#bi ^ 1000").getValue(context, BigInteger.class))
+				.isEqualTo(BigInteger.ONE.shiftLeft(1000));
 	}
 
 	@Test
