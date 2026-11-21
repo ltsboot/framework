@@ -112,6 +112,8 @@ All files changed relative to the base tag are listed here.
 | spring-context/src/main/java/org/springframework/validation/DirectFieldBindingResult.java | New additive constructor with `autoGrowCollectionLimit` (`@since 5.3.39.1`); the limit is applied to the `DirectFieldAccessor` (Behaviour change: direct field binding no longer auto-grows beyond the `DataBinder` limit, default 256) | CVE-2026-59282 |
 | spring-context/src/main/java/org/springframework/validation/DataBinder.java | `createDirectFieldBindingResult` passes the auto-grow collection limit; Javadoc | CVE-2026-59282 |
 | spring-context/src/test/java/org/springframework/validation/DataBinderFieldAccessTests.java | Regression tests for the auto-grow limit with direct field access | CVE-2026-59282 |
+| spring-webmvc/src/main/java/org/springframework/web/servlet/mvc/UrlFilenameViewController.java | postProcessViewName rejects view names starting with `redirect:` or `forward:` with ResponseStatusException(400) (Behaviour change) | CVE-2026-47887 |
+| spring-webmvc/src/test/java/org/springframework/web/servlet/mvc/UrlFilenameViewControllerTests.java | Regression tests for redirect:/forward: view names | CVE-2026-47887 |
 
 ### Behaviour changes
 
@@ -133,6 +135,7 @@ All files changed relative to the base tag are listed here.
 
 - **CVE-2025-41254**: `StompSubProtocolHandler` now answers a STOMP ERROR frame ("Unknown session") to any client frame other than CONNECT/STOMP received for a WebSocket session that has not completed CONNECT (or whose CONNECT was not sent to the channel, which also stops processing of the remaining frames in that WebSocket message). Clients that skip CONNECT (non-compliant with the STOMP protocol) will no longer work.
 
+- **CVE-2026-47887**: `UrlFilenameViewController` (and subclasses using the default `postProcessViewName`) now throws `ResponseStatusException` (400) when the resulting view name starts with `redirect:` or `forward:` (e.g. request `/redirect:https://evil`); previously the view resolver would act on it (open redirect). Upstream behaviour; subclasses overriding `postProcessViewName` are not checked.
 - **CVE-2026-22735**: `ServerSentEvent.builder().id(..)`/`.event(..)` and `SseEmitter.event().id(..)`/`.name(..)` now throw `IllegalArgumentException` if the value contains `\n` or `\r` (upstream behaviour; no escaping).
 
 - **CVE-2026-22735**: Multi-line String data and comments are split into one `data:`/`:` line per line break, treating `\r` and `\r\n` like `\n`. In `SseEmitter` (MVC), String data with line breaks was previously sent verbatim (no `data:` prefix) and is now prefixed per line, matching WebFlux.
