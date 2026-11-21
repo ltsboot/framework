@@ -89,6 +89,11 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-expression/src/main/java/org/springframework/expression/EvaluationContext.java | New default method `isCompilationSupported()` (returns `true`), `@since 5.3.39.1` | CVE-2026-59283 |
+| spring-expression/src/main/java/org/springframework/expression/spel/standard/SpelExpression.java | `checkCompile` skips compilation, and all eight `getValue` variants skip an existing compiled form, when the context does not support compilation | CVE-2026-59283 |
+| spring-expression/src/main/java/org/springframework/expression/spel/support/SimpleEvaluationContext.java | Compilation not supported by default; opt in via new `Builder.withCompilationSupported()` | CVE-2026-59283 |
+| spring-expression/src/test/java/org/springframework/expression/spel/standard/SpelCompilerTests.java | Regression tests: SimpleEvaluationContext blocks/ignores SpEL compilation | CVE-2026-59283 |
+| spring-expression/src/test/java/org/springframework/expression/spel/support/SimpleEvaluationContextTests.java | Tests for `isCompilationSupported()` default and opt-in | CVE-2026-59283 |
 
 ### Behaviour changes
 
@@ -163,6 +168,12 @@ All files changed relative to the base tag are listed here.
 Applications that consume JMS messages from untrusted or shared brokers/producers MUST call
 `MappingJackson2MessageConverter#setTrustedPackages(...)` with the exact packages of their payload types
 (no sub-package wildcards), or restrict types via `setTypeIdMappings`. Default behaviour is unchanged, as in upstream 6.2.19/7.0.x.
+
+- **CVE-2026-59283**: `SimpleEvaluationContext` no longer permits SpEL compilation, even when
+  `spring.expression.compiler.mode` or `SpelParserConfiguration` enables IMMEDIATE/MIXED mode; expressions are
+  interpreted (and an already-compiled form is ignored). Trusted callers can opt back in with
+  `SimpleEvaluationContext.Builder#withCompilationSupported()`. New additive API: `EvaluationContext#isCompilationSupported()`
+  (default `true`) and the builder method, as upstream 7.0.x (`@since 5.3.39.1`).
 
 ### Other notes
 

@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2024 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,6 +50,24 @@ class SimpleEvaluationContextTests {
 
 	private final Model model = new Model();
 
+
+	@Test
+	void compilationNotSupportedByDefault() {
+		assertThat(SimpleEvaluationContext.forReadOnlyDataBinding().build().isCompilationSupported()).isFalse();
+		assertThat(SimpleEvaluationContext.forReadWriteDataBinding().build().isCompilationSupported()).isFalse();
+		assertThat(SimpleEvaluationContext.forPropertyAccessors(DataBindingPropertyAccessor.forReadOnlyAccess())
+				.build().isCompilationSupported()).isFalse();
+	}
+
+	@Test
+	void compilationSupportedViaBuilder() {
+		assertThat(SimpleEvaluationContext.forReadOnlyDataBinding()
+				.withCompilationSupported().build().isCompilationSupported()).isTrue();
+		assertThat(SimpleEvaluationContext.forReadWriteDataBinding()
+				.withCompilationSupported().build().isCompilationSupported()).isTrue();
+		assertThat(SimpleEvaluationContext.forPropertyAccessors(DataBindingPropertyAccessor.forReadOnlyAccess())
+				.withCompilationSupported().build().isCompilationSupported()).isTrue();
+	}
 
 	@Test
 	void forReadWriteDataBinding() {
