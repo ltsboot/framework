@@ -116,6 +116,8 @@ All files changed relative to the base tag are listed here.
 | spring-webmvc/src/test/java/org/springframework/web/servlet/mvc/UrlFilenameViewControllerTests.java | Regression tests for redirect:/forward: view names | CVE-2026-47887 |
 | spring-web/src/main/java/org/springframework/web/bind/EscapedErrors.java | `getFieldErrors()` and `getFieldError()` (no-arg) now HTML-escape default message and String rejected value like the other accessors | CVE-2026-59281 |
 | spring-web/src/test/java/org/springframework/web/bind/EscapedErrorsTests.java | Regression test: no-arg field error accessors escape | CVE-2026-59281 |
+| spring-context-support/src/main/java/org/springframework/ui/freemarker/SpringTemplateLoader.java | `findTemplateSource` returns null (template not found) for names containing a backslash (Behaviour change: see below) | CVE-2026-59280 |
+| spring-context-support/src/test/java/org/springframework/ui/freemarker/SpringTemplateLoaderTests.java | New regression test: backslash template names are rejected | CVE-2026-59280 |
 
 ### Behaviour changes
 
@@ -180,6 +182,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-47893**: WebFlux `HandshakeWebSocketService` answers an invalid `Upgrade` or `Connection` header with 400 and the static reasons `Can "Upgrade" only to "WebSocket".` / `"Connection" must be "upgrade".` instead of a reason that dumped all request headers (e.g. `Authorization`); the debug log line changes the same way. Clients or tests matching the old text must be updated.
 
 - **CVE-2026-59281**: `EscapedErrors.getFieldErrors()` and `getFieldError()` (no-arg) now return copies whose default message and String rejected value are HTML-escaped (consistent with `getFieldErrors(String)`/`getAllErrors()`); code that read the raw values through an `EscapedErrors` and escaped them itself will now double-escape.
+
+- **CVE-2026-59280**: `SpringTemplateLoader.findTemplateSource` now treats template names containing a backslash as not found. Templates whose names legitimately contain `\` will no longer load.
 
 ### New configuration (additive public API)
 
