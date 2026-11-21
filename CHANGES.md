@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-web/src/main/java/org/springframework/http/ContentDisposition.java | `toString()` strips control characters (CR, LF, 0x00-0x1F, 0x7F) from `name` and `filename`, and escapes quotes in `name` | CVE-2026-59314 |
+| spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 
 ### Behaviour changes
 
@@ -147,6 +149,9 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-47884** (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
 
 - **HARDEN-4**: the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
+- **CVE-2026-59314**: `ContentDisposition#toString()` (and thus `ContentDisposition.Builder` output) now silently drops
+  control characters from `name` and `filename`, and backslash-escapes `"` in `name` (as already done for `filename`),
+  preventing header/parameter injection. `parse()` is unchanged (no unescaping of `name`, as upstream 7.0.x does, was not ported).
 
 ### New configuration (additive public API)
 
