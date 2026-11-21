@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-web/src/main/java/org/springframework/web/bind/EscapedErrors.java | `getFieldErrors()` and `getFieldError()` (no-arg) now HTML-escape default message and String rejected value like the other accessors | CVE-2026-59281 |
+| spring-web/src/test/java/org/springframework/web/bind/EscapedErrorsTests.java | Regression test: no-arg field error accessors escape | CVE-2026-59281 |
 
 ### Behaviour changes
 
@@ -147,6 +149,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-47884** (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
 
 - **HARDEN-4**: the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
+
+- **CVE-2026-59281**: `EscapedErrors.getFieldErrors()` and `getFieldError()` (no-arg) now return copies whose default message and String rejected value are HTML-escaped (consistent with `getFieldErrors(String)`/`getAllErrors()`); code that read the raw values through an `EscapedErrors` and escaped them itself will now double-escape.
 
 ### New configuration (additive public API)
 
