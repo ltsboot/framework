@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +18,13 @@
 package org.springframework.validation;
 
 import java.beans.PropertyEditorSupport;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.InvalidPropertyException;
 import org.springframework.beans.MutablePropertyValues;
 import org.springframework.beans.NotWritablePropertyException;
 import org.springframework.beans.NullValueInNestedPathException;
@@ -176,4 +180,44 @@ class DataBinderFieldAccessTests {
 				assertThat(tb.getSpouse()).isNotNull();
 			});
 	}
+
+	@Test
+	void fieldBindingAppliesAutoGrowCollectionLimit() {
+		ListHolder target = new ListHolder();
+		DataBinder binder = new DataBinder(target, "target");
+		binder.initDirectFieldAccess();
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add("names[1000000].value", "x");
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() -> binder.bind(pvs));
+		assertThat(target.names).isEmpty();
+	}
+
+	@Test
+	void fieldBindingHonorsConfiguredAutoGrowCollectionLimit() {
+		ListHolder target = new ListHolder();
+		DataBinder binder = new DataBinder(target, "target");
+		binder.setAutoGrowCollectionLimit(5);
+		binder.initDirectFieldAccess();
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add("names[3].value", "x");
+		binder.bind(pvs);
+		assertThat(target.names).hasSize(4);
+		MutablePropertyValues tooLarge = new MutablePropertyValues();
+		tooLarge.add("names[9].value", "y");
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() -> binder.bind(tooLarge));
+		assertThat(target.names).hasSize(4);
+	}
+
+
+	static class ListHolder {
+
+		List<Item> names = new ArrayList<>();
+	}
+
+
+	static class Item {
+
+		String value;
+	}
+
 }
