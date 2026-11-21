@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-context-support/src/main/java/org/springframework/ui/freemarker/SpringTemplateLoader.java | `findTemplateSource` returns null (template not found) for names containing a backslash (Behaviour change: see below) | CVE-2026-59280 |
+| spring-context-support/src/test/java/org/springframework/ui/freemarker/SpringTemplateLoaderTests.java | New regression test: backslash template names are rejected | CVE-2026-59280 |
 
 ### Behaviour changes
 
@@ -147,6 +149,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-47884** (`XsltView`): stylesheet locations that look like URLs (contain `:/`, e.g. `classpath:/x.xsl`, `file:/...`), contain `../` (also encoded) or reference `WEB-INF`/`META-INF` are now rejected at view initialization with `ApplicationContextException`, as in upstream. Use `classpath:x.xsl` or a plain path such as `/x.xsl`.
 
 - **HARDEN-4**: the `value` attribute of `<form:button>` is now HTML-escaped (as with other form tags); previously it was written raw.
+
+- **CVE-2026-59280**: `SpringTemplateLoader.findTemplateSource` now treats template names containing a backslash as not found. Templates whose names legitimately contain `\` will no longer load.
 
 ### New configuration (additive public API)
 
