@@ -95,6 +95,11 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/codec/xml/XmlEventDecoderTests.java | Removed `toXMLEventsWithLimit` (limit no longer applies at this level for Aalto), as upstream | CVE-2026-47891 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/function/SseServerResponse.java | Escape "\n", "\r" and "\r\n" in data/comment values (private helper, no new public API); `id()`/`event()` reject CR/LF | CVE-2026-59313 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/function/SseServerResponseTests.java | Regression tests: CR in data/comment, CR/LF in id/event | CVE-2026-59313 |
+| spring-expression/src/main/java/org/springframework/expression/EvaluationContext.java | New default method `isCompilationSupported()` (returns `true`), `@since 5.3.39.1` | CVE-2026-59283 |
+| spring-expression/src/main/java/org/springframework/expression/spel/standard/SpelExpression.java | `checkCompile` skips compilation, and all eight `getValue` variants skip an existing compiled form, when the context does not support compilation | CVE-2026-59283 |
+| spring-expression/src/main/java/org/springframework/expression/spel/support/SimpleEvaluationContext.java | Compilation not supported by default; opt in via new `Builder.withCompilationSupported()` | CVE-2026-59283 |
+| spring-expression/src/test/java/org/springframework/expression/spel/standard/SpelCompilerTests.java | Regression tests: SimpleEvaluationContext blocks/ignores SpEL compilation | CVE-2026-59283 |
+| spring-expression/src/test/java/org/springframework/expression/spel/support/SimpleEvaluationContextTests.java | Tests for `isCompilationSupported()` default and opt-in | CVE-2026-59283 |
 
 ### Behaviour changes
 
@@ -179,6 +184,11 @@ Applications that consume JMS messages from untrusted or shared brokers/producer
 - **CVE-2026-59313**: `ServerResponse.sse(...)` builders treat a lone CR (and CRLF) in `data`/`comment` values as a line
   break (one `data:`/`:` line each, as upstream 7.0.9), and `id()`/`event()` throw `IllegalArgumentException` when the value
   contains CR or LF. A trailing line separator now yields a final empty `data:` line (`"a\n"` previously wrote only `data:a`); empty data still writes `data:`.
+- **CVE-2026-59283**: `SimpleEvaluationContext` no longer permits SpEL compilation, even when
+  `spring.expression.compiler.mode` or `SpelParserConfiguration` enables IMMEDIATE/MIXED mode; expressions are
+  interpreted (and an already-compiled form is ignored). Trusted callers can opt back in with
+  `SimpleEvaluationContext.Builder#withCompilationSupported()`. New additive API: `EvaluationContext#isCompilationSupported()`
+  (default `true`) and the builder method, as upstream 7.0.x (`@since 5.3.39.1`).
 
 ### Other notes
 

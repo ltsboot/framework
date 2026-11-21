@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,15 +17,18 @@
 
 package org.springframework.expression.spel.standard;
 
+import java.lang.reflect.Field;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import org.springframework.core.Ordered;
+import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.expression.spel.SpelCompilationCoverageTests;
 import org.springframework.expression.spel.SpelCompilerMode;
 import org.springframework.expression.spel.SpelParserConfiguration;
+import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -76,6 +80,79 @@ class SpelCompilerTests {
 		assertThat(expression.getValue(context)).asInstanceOf(BOOLEAN).isTrue();
 	}
 
+	@Test
+	void simpleEvaluationContextBlocksCompilationByDefault() {
+		SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.IMMEDIATE, null);
+		SpelExpressionParser parser = new SpelExpressionParser(config);
+		// "order" resides in the public Ordered interface and is therefore compilable,
+		// so any non-compilation is attributable solely to the context's policy.
+		Expression expression = parser.parseExpression("order");
+
+		SimpleEvaluationContext context = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+
+		// Evaluate the expression multiple times to ensure that it stays in interpreted mode,
+		// effectively overriding SpelCompilerMode.IMMEDIATE.
+		OrderedComponent component = new OrderedComponent();
+		IntStream.rangeClosed(1, 5).forEach(i -> assertThat(expression.getValue(context, component)).isEqualTo(42));
+		assertThat(getField(expression, "compiledAst")).isNull();
+	}
+
+	@Test
+	void simpleEvaluationContextAllowsCompilationWhenSupported() {
+		SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.IMMEDIATE, null);
+		SpelExpressionParser parser = new SpelExpressionParser(config);
+		Expression expression = parser.parseExpression("order");
+
+		SimpleEvaluationContext context = SimpleEvaluationContext.forReadOnlyDataBinding()
+				.withCompilationSupported().build();
+		assertThat(context.isCompilationSupported()).isTrue();
+
+		OrderedComponent component = new OrderedComponent();
+		IntStream.rangeClosed(1, 2).forEach(i -> assertThat(expression.getValue(context, component)).isEqualTo(42));
+		SpelCompilationCoverageTests.assertIsCompiled(expression);
+	}
+
+	@Test
+	void simpleEvaluationContextIgnoresPrecompiledExpressionByDefault() {
+		SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.IMMEDIATE, null);
+		SpelExpressionParser parser = new SpelExpressionParser(config);
+		Expression expression = parser.parseExpression("order");
+
+		EvaluationContext standardContext = new StandardEvaluationContext();
+		OrderedComponent component = new OrderedComponent();
+		IntStream.rangeClosed(1, 2).forEach(i -> assertThat(expression.getValue(standardContext, component)).isEqualTo(42));
+		SpelCompilationCoverageTests.assertIsCompiled(expression);
+
+		// Switch to a SimpleEvaluationContext: the compiled form must be ignored.
+		EvaluationContext simpleContext = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+
+		// interpretedCount is only incremented on the interpreted path.
+		int interpretedCountBefore = getInterpretedCount(expression);
+		assertThat(expression.getValue(simpleContext, component)).isEqualTo(42);
+		assertThat(getInterpretedCount(expression)).isEqualTo(interpretedCountBefore + 1);
+
+		// The compiled expression is merely ignored, not cleared.
+		SpelCompilationCoverageTests.assertIsCompiled(expression);
+	}
+
+	@Test
+	void simpleEvaluationContextSetAsDefaultBlocksCompilationForImplicitContextVariants() {
+		SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.IMMEDIATE, null);
+		SpelExpressionParser parser = new SpelExpressionParser(config);
+		SpelExpression expression = parser.parseRaw("order");
+
+		OrderedComponent component = new OrderedComponent();
+		expression.setEvaluationContext(SimpleEvaluationContext.forReadOnlyDataBinding().withRootObject(component).build());
+
+		for (int i = 0; i < 5; i++) {
+			assertThat(expression.getValue()).isEqualTo(42);
+			assertThat(expression.getValue(Integer.class)).isEqualTo(42);
+			assertThat(expression.getValue(component)).isEqualTo(42);
+			assertThat(expression.getValue(component, Integer.class)).isEqualTo(42);
+			assertThat(getField(expression, "compiledAst")).isNull();
+		}
+	}
+
 	@Test  // gh-28043
 	void changingRegisteredVariableTypeDoesNotResultInFailureInMixedMode() {
 		SpelParserConfiguration config = new SpelParserConfiguration(SpelCompilerMode.MIXED, null);
@@ -89,6 +166,22 @@ class SpelCompilerTests {
 			context.setVariable("bean", beans[count % 4]);
 			assertThat(sharedExpression.getValue(context)).asString().startsWith("1");
 		});
+	}
+
+
+	private static Object getField(Expression expression, String name) {
+		try {
+			Field field = SpelExpression.class.getDeclaredField(name);
+			field.setAccessible(true);
+			return field.get(expression);
+		}
+		catch (Exception ex) {
+			throw new AssertionError(ex.getMessage(), ex);
+		}
+	}
+
+	private static int getInterpretedCount(Expression expression) {
+		return ((java.util.concurrent.atomic.AtomicInteger) getField(expression, "interpretedCount")).get();
 	}
 
 
