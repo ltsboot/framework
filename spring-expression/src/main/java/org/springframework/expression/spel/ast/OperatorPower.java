@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +24,8 @@ import org.springframework.expression.EvaluationException;
 import org.springframework.expression.Operation;
 import org.springframework.expression.TypedValue;
 import org.springframework.expression.spel.ExpressionState;
+import org.springframework.expression.spel.SpelEvaluationException;
+import org.springframework.expression.spel.SpelMessage;
 import org.springframework.util.NumberUtils;
 
 /**
@@ -33,6 +36,15 @@ import org.springframework.util.NumberUtils;
  * @since 3.0
  */
 public class OperatorPower extends Operator {
+
+	/**
+	 * Maximum estimated number of bits permitted in the result of a
+	 * {@link BigDecimal} or {@link BigInteger} power operation: approximately
+	 * equivalent to a decimal number with 300,000 digits.
+	 * @since 5.3.39.1
+	 */
+	private static final int MAX_BIG_POWER_BITS = 1_000_000;
+
 
 	public OperatorPower(int startPos, int endPos, SpelNodeImpl... operands) {
 		super("^", startPos, endPos, operands);
@@ -53,11 +65,15 @@ public class OperatorPower extends Operator {
 
 			if (leftNumber instanceof BigDecimal) {
 				BigDecimal leftBigDecimal = NumberUtils.convertNumberToTargetClass(leftNumber, BigDecimal.class);
-				return new TypedValue(leftBigDecimal.pow(rightNumber.intValue()));
+				int exponent = rightNumber.intValue();
+				checkBigPowerBits(leftBigDecimal.unscaledValue().bitLength(), exponent);
+				return new TypedValue(leftBigDecimal.pow(exponent));
 			}
 			else if (leftNumber instanceof BigInteger) {
 				BigInteger leftBigInteger = NumberUtils.convertNumberToTargetClass(leftNumber, BigInteger.class);
-				return new TypedValue(leftBigInteger.pow(rightNumber.intValue()));
+				int exponent = rightNumber.intValue();
+				checkBigPowerBits(leftBigInteger.bitLength(), exponent);
+				return new TypedValue(leftBigInteger.pow(exponent));
 			}
 			else if (leftNumber instanceof Double || rightNumber instanceof Double) {
 				return new TypedValue(Math.pow(leftNumber.doubleValue(), rightNumber.doubleValue()));
@@ -76,6 +92,14 @@ public class OperatorPower extends Operator {
 		}
 
 		return state.operate(Operation.POWER, leftOperand, rightOperand);
+	}
+
+	private void checkBigPowerBits(int baseBitLength, int exponent) {
+		long estimatedBits = (long) baseBitLength * exponent;
+		if (estimatedBits > MAX_BIG_POWER_BITS) {
+			throw new SpelEvaluationException(getStartPosition(), SpelMessage.MAX_BIG_POWER_RESULT_EXCEEDED,
+					baseBitLength, exponent, MAX_BIG_POWER_BITS);
+		}
 	}
 
 }
