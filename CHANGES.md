@@ -89,6 +89,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/ContentCachingRequestWrapper.java | Cap initial buffer sized from client Content-Length at 64 KiB | HARDEN-1 |
 | spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/ButtonTag.java | `writeValue` passes the value through `getDisplayString` so it is HTML-escaped per `htmlEscape` | hardening (no CVE), upstream gh-37017 |
 | spring-webmvc/src/test/java/org/springframework/web/servlet/tags/form/ButtonTagTests.java | Regression test `valueIsHtmlEscaped` | hardening (no CVE), upstream gh-37017 |
+| spring-messaging/src/main/java/org/springframework/messaging/rsocket/annotation/support/MessagingRSocket.java | `createHeaders` releases the incoming Payload (SETUP and request frames) when header creation fails early (e.g. malformed metadata/route), fixing a buffer leak | CVE-2026-47888 |
+| spring-messaging/src/test/java/org/springframework/messaging/rsocket/annotation/support/MessagingRSocketTests.java | New regression tests for Payload release on early error (request and SETUP) | CVE-2026-47888 |
 
 ### Behaviour changes
 
