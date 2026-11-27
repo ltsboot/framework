@@ -120,6 +120,8 @@ All files changed relative to the base tag are listed here.
 | spring-context-support/src/test/java/org/springframework/ui/freemarker/SpringTemplateLoaderTests.java | New regression test: backslash template names are rejected | CVE-2026-59280 |
 | spring-web/src/main/java/org/springframework/http/ContentDisposition.java | `toString()` strips control characters (CR, LF, 0x00-0x1F, 0x7F) from `name` and `filename`, and escapes quotes in `name` | CVE-2026-59314 |
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
+| spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
+| spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
 
 ### Behaviour changes
 
@@ -189,6 +191,11 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-59314**: `ContentDisposition#toString()` (and thus `ContentDisposition.Builder` output) now silently drops
   control characters from `name` and `filename`, and backslash-escapes `"` in `name` (as already done for `filename`),
   preventing header/parameter injection. `parse()` is unchanged (no unescaping of `name`, as upstream 7.0.x does, was not ported).
+- **CVE-2026-41854**: `UriComponentsBuilder.fromUriString`, `fromHttpUrl`, and `fromOriginHeader` now throw
+  `IllegalArgumentException` ("Invalid IPV6 host in [...]") when an IPv6 literal host (`[...]`) has trailing non-`/`
+  path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
+  `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
+  `#fragment` continue to parse unchanged.
 
 ### New configuration (additive public API)
 
