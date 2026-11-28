@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-messaging/src/main/java/org/springframework/messaging/simp/stomp/StompEncoder.java | Always skip client-supplied `content-length` native headers regardless of STOMP command (computed `content-length` is still added when required) | CVE-2026-59391 |
+| spring-messaging/src/test/java/org/springframework/messaging/simp/stomp/StompEncoderTests.java | Regression tests verifying `content-length` is dropped on non-body STOMP commands (`SUBSCRIBE`, `DISCONNECT`) and recomputed on `SEND` | CVE-2026-59391 |
 
 ### Behaviour changes
 
