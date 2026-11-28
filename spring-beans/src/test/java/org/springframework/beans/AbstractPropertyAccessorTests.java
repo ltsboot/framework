@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,6 +36,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowire;
 import org.springframework.beans.propertyeditors.StringArrayPropertyEditor;
@@ -264,6 +267,18 @@ abstract class AbstractPropertyAccessorTests {
 
 		assertThatExceptionOfType(NotReadablePropertyException.class).isThrownBy(() ->
 				accessor.getPropertyValue("address.bar"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"address.[.city", "address.].city", "address.[[.city",
+			"address.]].city", "address.][.city", "address.[X.city", "address.X[.city"})
+	void getNestedPropertyWithUnbalancedBracket(String propertyPath) {
+		Person target = createPerson("John", "London", "UK");
+		AbstractPropertyAccessor accessor = createAccessor(target);
+
+		assertThatExceptionOfType(NotReadablePropertyException.class)
+				.isThrownBy(() -> accessor.getPropertyValue(propertyPath))
+				.withMessageEndingWith("contains unbalanced brackets");
 	}
 
 	@Test
@@ -1334,6 +1349,20 @@ abstract class AbstractPropertyAccessorTests {
 				accessor.setPropertyValue("address.bar", "value"));
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"address.[.city", "address.].city", "address.[[.city",
+			"address.]].city", "address.][.city", "address.[X.city", "address.X[.city"})
+	void setNestedPropertyWithUnbalancedBracket(String propertyPath) {
+		Person target = createPerson("John", "Paris", "FR");
+		AbstractPropertyAccessor accessor = createAccessor(target);
+
+		assertThatExceptionOfType(NotWritablePropertyException.class)
+				.isThrownBy(() -> accessor.setPropertyValue(propertyPath, "Zürich"))
+				.withMessageContaining("does not exist")
+				.withMessageEndingWith("contains unbalanced brackets");
+		assertThat(target.getAddress().getCity()).isEqualTo("Paris");
+	}
+
 	@Test
 	void setPropertyValuesIgnoresInvalidNestedOnRequest() {
 		ITestBean target = new TestBean();
@@ -1416,6 +1445,26 @@ abstract class AbstractPropertyAccessorTests {
 		assertThat(accessor.getPropertyValue("map[key4][0].name")).isEqualTo("nameA");
 		assertThat(accessor.getPropertyValue("map[key4][1].name")).isEqualTo("nameB");
 		assertThat(accessor.getPropertyValue("map[key5[foo]].name")).isEqualTo("name10");
+	}
+
+	@Test
+	void indexedPropertyWithMissingSeparatorIsRejected() {
+		IndexedTestBean target = new IndexedTestBean();
+		AbstractPropertyAccessor accessor = createAccessor(target);
+		Object originalKey1 = target.getMap().get("key1");
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.getPropertyValue("array[0]name"));
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.setPropertyValue("map[key1]name", "value"));
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.setPropertyValue("list[0]x", new TestBean()));
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.getPropertyValue("map[key4]foo[0]"));
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.getPropertyValue("map[key4][0]foo"));
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
+				accessor.setPropertyValue("map[key1]foo.name", "hacked"));
+		assertThat(target.getMap().get("key1")).isSameAs(originalKey1);
 	}
 
 	@Test
