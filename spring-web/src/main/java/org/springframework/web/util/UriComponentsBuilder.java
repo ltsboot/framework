@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2024 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -252,7 +253,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 				builder.schemeSpecificPart(ssp);
 			}
 			else {
-				checkSchemeAndHost(uri, scheme, host);
+				checkSchemeAndHost(uri, scheme, host, path);
 				builder.userInfo(userInfo);
 				builder.host(host);
 				if (StringUtils.hasLength(port)) {
@@ -294,13 +295,14 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			builder.scheme(scheme != null ? scheme.toLowerCase() : null);
 			builder.userInfo(matcher.group(4));
 			String host = matcher.group(5);
-			checkSchemeAndHost(httpUrl, scheme, host);
+			String path = matcher.group(8);
+			checkSchemeAndHost(httpUrl, scheme, host, path);
 			builder.host(host);
 			String port = matcher.group(7);
 			if (StringUtils.hasLength(port)) {
 				builder.port(port);
 			}
-			builder.path(matcher.group(8));
+			builder.path(path);
 			builder.query(matcher.group(10));
 			String fragment = matcher.group(12);
 			if (StringUtils.hasText(fragment)) {
@@ -313,11 +315,14 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 		}
 	}
 
-	private static void checkSchemeAndHost(String uri, @Nullable String scheme, @Nullable String host) {
+	private static void checkSchemeAndHost(
+			String uri, @Nullable String scheme, @Nullable String host, @Nullable String path) {
 		if (StringUtils.hasLength(scheme) && scheme.startsWith("http") && !StringUtils.hasLength(host)) {
 			throw new IllegalArgumentException("[" + uri + "] is not a valid HTTP URL");
 		}
-		if (StringUtils.hasLength(host) && host.startsWith("[") && !host.endsWith("]")) {
+		if (StringUtils.hasLength(host) && host.startsWith("[") &&
+				(host.indexOf(']') != host.length() - 1 ||
+						(StringUtils.hasLength(path) && !path.startsWith("/")))) {
 			throw new IllegalArgumentException("Invalid IPV6 host in [" + uri + "]");
 		}
 	}
@@ -400,6 +405,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			String scheme = matcher.group(2);
 			String host = matcher.group(6);
 			String port = matcher.group(8);
+			String path = matcher.group(9);
 			if (StringUtils.hasLength(scheme)) {
 				builder.scheme(scheme);
 			}
@@ -407,7 +413,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			if (StringUtils.hasLength(port)) {
 				builder.port(port);
 			}
-			checkSchemeAndHost(origin, scheme, host);
+			checkSchemeAndHost(origin, scheme, host, path);
 			return builder;
 		}
 		else {

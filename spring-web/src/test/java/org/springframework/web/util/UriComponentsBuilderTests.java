@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -244,12 +245,53 @@ class UriComponentsBuilderTests {
 		UriComponents resultIPv4compatible = UriComponentsBuilder
 				.fromUriString("http://[::192.168.1.1]:8080/resource").build().encode();
 		assertThat(resultIPv4compatible.getHost()).isEqualTo("[::192.168.1.1]");
+
+		UriComponents resultWithoutPort = UriComponentsBuilder
+				.fromUriString("https://[::1]/resource").build();
+		assertThat(resultWithoutPort.getHost()).isEqualTo("[::1]");
+		assertThat(resultWithoutPort.getPath()).isEqualTo("/resource");
+
+		UriComponents resultBare = UriComponentsBuilder
+				.fromUriString("https://[::1]").build();
+		assertThat(resultBare.getHost()).isEqualTo("[::1]");
+		assertThat(resultBare.getPath()).isNullOrEmpty();
+
+		UriComponents resultWithQuery = UriComponentsBuilder
+				.fromUriString("https://[::1]?foo=bar").build();
+		assertThat(resultWithQuery.getHost()).isEqualTo("[::1]");
+		assertThat(resultWithQuery.getQuery()).isEqualTo("foo=bar");
+
+		UriComponents resultWithFragment = UriComponentsBuilder
+				.fromUriString("https://[::1]#baz").build();
+		assertThat(resultWithFragment.getHost()).isEqualTo("[::1]");
+		assertThat(resultWithFragment.getFragment()).isEqualTo("baz");
+
+		UriComponents httpUrlResult = UriComponentsBuilder
+				.fromHttpUrl("https://[::1]/resource").build();
+		assertThat(httpUrlResult.getHost()).isEqualTo("[::1]");
+		assertThat(httpUrlResult.getPath()).isEqualTo("/resource");
+
+		UriComponents originResult = UriComponentsBuilder
+				.fromOriginHeader("https://[::1]").build();
+		assertThat(originResult.getHost()).isEqualTo("[::1]");
 	}
 
-	@Test
+	@Test  // gh-36787, CVE-2026-41854
 	void fromUriStringInvalidIPv6Host() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[::1]evil.com/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[::1]evil.com:8080/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[::1]\\evil.com"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("//[::1]evil.com/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[1abc]evil]"));
 	}
 
 	@Test  // SPR-11970
@@ -275,10 +317,24 @@ class UriComponentsBuilderTests {
 		assertThat(UriComponentsBuilder.fromHttpUrl("HTTPS://www.google.com").build().getScheme()).isEqualTo("https");
 	}
 
-	@Test  // SPR-10539
+	@Test  // SPR-10539, gh-36787, CVE-2026-41854
 	void fromHttpUrlInvalidIPv6Host() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromHttpUrl("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://[1abc:2abc:3abc::5ABC:6abc]resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://[::1]evil.com/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://[::1]evil.com:8080/path"));
+	}
+
+	@Test  // gh-36787, CVE-2026-41854
+	void fromOriginHeaderInvalidIPv6Host() {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromOriginHeader("https://[1abc:2abc:3abc::5ABC:6abc]resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromOriginHeader("https://[::1]evil.com"));
 	}
 
 	@Test
