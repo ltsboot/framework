@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-websocket/src/main/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandler.java | Track whether an `OriginHandshakeInterceptor` is configured and reject cross-origin handshakes with HTTP 403 (`WebUtils.isSameOrigin`) when none is configured (Behaviour change: see below) | CVE-2026-59390 |
+| spring-websocket/src/test/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandlerTests.java | Regression tests for mandatory cross-origin rejection without `OriginHandshakeInterceptor`, allowed cross-origin with `OriginHandshakeInterceptor`, same-origin pass-through, and interceptor removal reset | CVE-2026-59390 |
 
 ### Behaviour changes
 
@@ -196,6 +198,10 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59390**: `WebSocketHttpRequestHandler` now enforces a same-origin check (`WebUtils.isSameOrigin`) and
+  rejects cross-origin WebSocket handshakes with HTTP 403 (`FORBIDDEN`) when no `OriginHandshakeInterceptor` is
+  configured. Applications configuring `WebSocketHttpRequestHandler` directly that intentionally accept cross-origin
+  WebSocket requests must register an `OriginHandshakeInterceptor` with the expected allowed origins.
 
 ### New configuration (additive public API)
 
