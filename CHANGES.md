@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartParser.java | `HeadersState.parseHeaders` rejects part headers containing bare CR/LF, missing `:`, or missing CRLF termination with `DecodingException` (disposing remaining body buffer); `PreambleState` and `BodyState` match both RFC-2046 boundary variants (`CR LF` or `--`) with 5.3 `sliceFrom` arithmetic (`sliceFromSuffix` handles split-buffer suffixes) | CVE-2026-59389 |
+| spring-web/src/test/java/org/springframework/http/codec/multipart/DefaultPartHttpMessageReaderTests.java, MultipartParserTests.java, partial-boundary.multipart | Regression tests for bare LF/CR and colon-less part headers, partial boundary treated as body content, split-buffer boundary suffix handling, and leak-free disposal | CVE-2026-59389 |
 
 ### Behaviour changes
 
@@ -196,6 +198,11 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59389**: WebFlux `MultipartParser` now rejects malformed multipart part headers (bare `\n`, bare `\r`,
+  header lines without `:`, empty header names, or headers not terminated by `\r\n`) with `DecodingException` instead
+  of silently ignoring or misparsing them, trims optional leading/trailing spaces and tabs on header values, and
+  requires preamble/body boundaries to be followed by `\r\n` or `--` per RFC-2046 (so partial boundary prefixes such as
+  `--boundaryX` are treated as preamble/body content).
 
 ### New configuration (additive public API)
 
