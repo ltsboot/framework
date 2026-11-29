@@ -122,6 +122,10 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-web/src/main/java/org/springframework/web/util/pattern/MaxAttemptsCharSequence.java | New package-private `CharSequence` wrapper limiting character accesses to 1,000,000 per regex match (ReDoS guard, aligned with `AntPathMatcher` in CVE-2026-41848) | CVE-2026-59429 |
+| spring-web/src/main/java/org/springframework/web/util/pattern/CaptureVariablePathElement.java | Wrap `candidateCapture` in `MaxAttemptsCharSequence` before matching `constraintPattern` | CVE-2026-59429 |
+| spring-web/src/main/java/org/springframework/web/util/pattern/RegexPathElement.java | Wrap `textToMatch` in `MaxAttemptsCharSequence` before matching `pattern` | CVE-2026-59429 |
+| spring-web/src/test/java/org/springframework/web/util/pattern/PathPatternTests.java | Regression tests for excessive backtracking in capture-variable regex and regex path elements | CVE-2026-59429 |
 
 ### Behaviour changes
 
@@ -196,6 +200,7 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59429**: `PathPattern` regex matching (`CaptureVariablePathElement` and `RegexPathElement`) now wraps the matched segment in a package-private `MaxAttemptsCharSequence` that throws `IllegalStateException("Too many character access attempts encountered during pattern matching")` after 1,000,000 `charAt` calls, matching the `AntPathMatcher` guard from CVE-2026-41848.
 
 ### New configuration (additive public API)
 
