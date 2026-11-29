@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,6 +107,41 @@ class PathExtensionContentNegotiationStrategyTests {
 		this.strategy.setIgnoreUnknownExtensions(false);
 		assertThatExceptionOfType(HttpMediaTypeNotAcceptableException.class)
 			.isThrownBy(() -> this.strategy.resolveMediaTypes(this.webRequest));
+	}
+
+	@Test
+	void resolveMediaTypesAndFileExtensionsViaFactoryDoesNotAddMapping() throws Exception {
+		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
+		this.strategy = new PathExtensionContentNegotiationStrategy(mapping);
+
+		this.servletRequest.setRequestURI("/test.html");
+		assertThat(this.strategy.resolveMediaTypes(this.webRequest))
+				.containsExactly(MediaType.TEXT_HTML);
+
+		this.servletRequest.setRequestURI("/test.xls");
+		assertThat(this.strategy.resolveMediaTypes(this.webRequest))
+				.containsExactly(new MediaType("application", "vnd.ms-excel"));
+
+		this.servletRequest.setRequestURI("/test.attacker-random-ext-12345");
+		assertThat(this.strategy.resolveMediaTypes(this.webRequest))
+				.isEqualTo(ContentNegotiationStrategy.MEDIA_TYPE_ALL_LIST);
+
+		// Read-only fallback resolves known extensions without mutating registered mappings
+		assertThat(this.strategy.resolveFileExtensions(MediaType.TEXT_HTML)).containsExactly("html", "htm");
+		assertThat(this.strategy.resolveFileExtensions(MediaType.APPLICATION_JSON)).containsExactly("json");
+		assertThat(this.strategy.getMediaTypes()).containsOnlyKeys("json");
+		assertThat(this.strategy.getAllFileExtensions()).containsExactly("json");
+
+		this.strategy.setIgnoreUnknownExtensions(false);
+		this.servletRequest.setRequestURI("/test.unknown-ext");
+		assertThatExceptionOfType(HttpMediaTypeNotAcceptableException.class)
+				.isThrownBy(() -> this.strategy.resolveMediaTypes(this.webRequest))
+				.satisfies(ex -> assertThat(ex.getSupportedMediaTypes()).containsExactly(MediaType.APPLICATION_JSON));
+
+		// Registered-extensions-only disables the read-only fallback too
+		this.strategy.setUseRegisteredExtensionsOnly(true);
+		assertThat(this.strategy.resolveFileExtensions(MediaType.TEXT_HTML)).isEmpty();
+		assertThat(this.strategy.resolveFileExtensions(MediaType.APPLICATION_JSON)).containsExactly("json");
 	}
 
 }
