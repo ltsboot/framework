@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-web/src/main/java/org/springframework/http/codec/xml/XmlEventDecoder.java | In Aalto async parsing, check `ReceivedByteTracker.isMaxInMemorySizeExceeded()` when `EVENT_INCOMPLETE` is returned with no emitted events and throw `DataBufferLimitException` | CVE-2026-59393 |
+| spring-web/src/test/java/org/springframework/http/codec/xml/Jaxb2XmlDecoderTests.java | Regression tests for unterminated XML tokens (attribute value, comment, CDATA, processing instruction) exceeding `maxInMemorySize`, plus control test for many small elements in a large buffer | CVE-2026-59393 |
 
 ### Behaviour changes
 
@@ -196,6 +198,7 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59393**: `XmlEventDecoder` (Aalto async path, used by `Jaxb2XmlDecoder`) now checks `ReceivedByteTracker` when the parser returns `EVENT_INCOMPLETE` with no emitted events and throws `DataBufferLimitException` ("Exceeded limit on max bytes per XML node: ...") once `maxInMemorySize` is exceeded, closing an unbounded-buffering gap for unterminated tokens (attribute values, comments, CDATA sections, processing instructions).
 
 ### New configuration (additive public API)
 
