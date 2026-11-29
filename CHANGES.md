@@ -137,6 +137,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/main/java/org/springframework/web/util/pattern/CaptureVariablePathElement.java | Wrap `candidateCapture` in `MaxAttemptsCharSequence` before matching `constraintPattern` | CVE-2026-59429 |
 | spring-web/src/main/java/org/springframework/web/util/pattern/RegexPathElement.java | Wrap `textToMatch` in `MaxAttemptsCharSequence` before matching `pattern` | CVE-2026-59429 |
 | spring-web/src/test/java/org/springframework/web/util/pattern/PathPatternTests.java | Regression tests for excessive backtracking in capture-variable regex and regex path elements | CVE-2026-59429 |
+| spring-websocket/src/main/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandler.java | Track whether an `OriginHandshakeInterceptor` is configured and reject cross-origin handshakes with HTTP 403 (`WebUtils.isSameOrigin`) when none is configured (Behaviour change: see below) | CVE-2026-59390 |
+| spring-websocket/src/test/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandlerTests.java | Regression tests for mandatory cross-origin rejection without `OriginHandshakeInterceptor`, allowed cross-origin with `OriginHandshakeInterceptor`, same-origin pass-through, and interceptor removal reset | CVE-2026-59390 |
 
 ### Behaviour changes
 
@@ -228,6 +230,10 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-59393**: `XmlEventDecoder` (Aalto async path, used by `Jaxb2XmlDecoder`) now checks `ReceivedByteTracker` when the parser returns `EVENT_INCOMPLETE` with no emitted events and throws `DataBufferLimitException` ("Exceeded limit on max bytes per XML node: ...") once `maxInMemorySize` is exceeded, closing an unbounded-buffering gap for unterminated tokens (attribute values, comments, CDATA sections, processing instructions).
 - **CVE-2026-59430**: `SimpleEvaluationContext` now defaults to a restricted `DefaultConversionService` with the reflective `Object -> Object` converters (`ObjectToObjectConverter`, `IdToEntityConverter`) removed, so conversions relying on arbitrary constructors, static `valueOf`/`of`/`from`/`find<EntityName>` factory methods, or `to<TargetType>()` methods now fail with `SpelEvaluationException` (`ConverterNotFoundException` / `METHOD_NOT_FOUND`). Common scalar/enum/UUID/collection conversions remain supported, custom `ConversionService`/`TypeConverter` instances passed to the builder are still used as-is, dedicated converters can be registered via the new additive `SimpleEvaluationContext.Builder#withConverter(Class, Class, Converter)` (`@since 5.3.39.1`), and the previous global behaviour can be restored via `spring.expression.reflectiveConversion=true` (`SimpleEvaluationContext.REFLECTIVE_CONVERSION_PROPERTY_NAME`, `@since 5.3.39.1`).
 - **CVE-2026-59429**: `PathPattern` regex matching (`CaptureVariablePathElement` and `RegexPathElement`) now wraps the matched segment in a package-private `MaxAttemptsCharSequence` that throws `IllegalStateException("Too many character access attempts encountered during pattern matching")` after 1,000,000 `charAt` calls, matching the `AntPathMatcher` guard from CVE-2026-41848.
+- **CVE-2026-59390**: `WebSocketHttpRequestHandler` now enforces a same-origin check (`WebUtils.isSameOrigin`) and
+  rejects cross-origin WebSocket handshakes with HTTP 403 (`FORBIDDEN`) when no `OriginHandshakeInterceptor` is
+  configured. Applications configuring `WebSocketHttpRequestHandler` directly that intentionally accept cross-origin
+  WebSocket requests must register an `OriginHandshakeInterceptor` with the expected allowed origins.
 
 ### New configuration (additive public API)
 
