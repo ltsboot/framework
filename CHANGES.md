@@ -139,6 +139,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/web/util/pattern/PathPatternTests.java | Regression tests for excessive backtracking in capture-variable regex and regex path elements | CVE-2026-59429 |
 | spring-websocket/src/main/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandler.java | Track whether an `OriginHandshakeInterceptor` is configured and reject cross-origin handshakes with HTTP 403 (`WebUtils.isSameOrigin`) when none is configured (Behaviour change: see below) | CVE-2026-59390 |
 | spring-websocket/src/test/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandlerTests.java | Regression tests for mandatory cross-origin rejection without `OriginHandshakeInterceptor`, allowed cross-origin with `OriginHandshakeInterceptor`, same-origin pass-through, and interceptor removal reset | CVE-2026-59390 |
+| spring-messaging/src/main/java/org/springframework/messaging/simp/stomp/StompEncoder.java | Always skip client-supplied `content-length` native headers regardless of STOMP command (computed `content-length` is still added when required) | CVE-2026-59391 |
+| spring-messaging/src/test/java/org/springframework/messaging/simp/stomp/StompEncoderTests.java | Regression tests verifying `content-length` is dropped on non-body STOMP commands (`SUBSCRIBE`, `DISCONNECT`) and recomputed on `SEND` | CVE-2026-59391 |
 
 ### Behaviour changes
 

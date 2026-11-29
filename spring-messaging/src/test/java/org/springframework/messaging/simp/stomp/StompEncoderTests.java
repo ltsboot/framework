@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,6 +78,34 @@ public class StompEncoderTests {
 	public void encodeFrameWithContentLengthPresent() {
 		StompHeaderAccessor headers = StompHeaderAccessor.create(StompCommand.SEND);
 		headers.setContentLength(12);
+		Message<byte[]> frame = MessageBuilder.createMessage(
+				"Message body".getBytes(), headers.getMessageHeaders());
+
+		assertThat(new String(encoder.encode(frame))).isEqualTo("SEND\ncontent-length:12\n\nMessage body\0");
+	}
+
+	@Test
+	public void encodeFrameWithContentLengthPresentWhereNotRequired() {
+		StompHeaderAccessor headers = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+		headers.setContentLength(12);
+		Message<byte[]> frame = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
+
+		assertThat(new String(encoder.encode(frame))).isEqualTo("SUBSCRIBE\n\n\0");
+	}
+
+	@Test
+	public void encodeFrameWithNativeContentLengthWhereNotRequired() {
+		StompHeaderAccessor headers = StompHeaderAccessor.create(StompCommand.DISCONNECT);
+		headers.addNativeHeader("content-length", "100");
+		Message<byte[]> frame = MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders());
+
+		assertThat(new String(encoder.encode(frame))).isEqualTo("DISCONNECT\n\n\0");
+	}
+
+	@Test
+	public void encodeFrameWithMismatchedContentLengthRecomputesLength() {
+		StompHeaderAccessor headers = StompHeaderAccessor.create(StompCommand.SEND);
+		headers.addNativeHeader("content-length", "999");
 		Message<byte[]> frame = MessageBuilder.createMessage(
 				"Message body".getBytes(), headers.getMessageHeaders());
 
