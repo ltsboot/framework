@@ -122,6 +122,11 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-beans/src/main/java/org/springframework/beans/AbstractNestablePropertyAccessor.java | `getPropertyNameTokens` tracks `consumedIndex` across key segments and throws `InvalidPropertyException` when trailing characters follow `]` or appear between key segments (`4721da88cdbb`); `getPropertyAccessorForPropertyPath` eagerly rejects property paths with unbalanced brackets (`6f5c6130bffc`) | CVE-2026-59374 |
+| spring-beans/src/main/java/org/springframework/beans/PropertyAccessorUtils.java | Add package-private `hasUnbalancedBrackets(String)` helper to detect unbalanced `[` / `]` brackets (backport of upstream 7.0.x `6f5c6130bffc`) | CVE-2026-59374 |
+| spring-beans/src/test/java/org/springframework/beans/AbstractPropertyAccessorTests.java | Regression tests rejecting indexed/mapped property paths with trailing text after `]` or unbalanced brackets (`BeanWrapperTests` and `DirectFieldAccessorTests`) | CVE-2026-59374 |
+| spring-beans/src/test/java/org/springframework/beans/PropertyAccessorUtilsTests.java | Unit tests for `hasUnbalancedBrackets` | CVE-2026-59374 |
+| spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression tests verifying `disallowedFields` cannot be bypassed via trailing characters after `]` (`someMap[key1]foo`) or unbalanced brackets (`spouse.[.name`, `someMap[key1].[.name`) under both bean and direct-field access | CVE-2026-59374 |
 
 ### Behaviour changes
 
@@ -196,6 +201,15 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59374**: `AbstractNestablePropertyAccessor` (used by `BeanWrapperImpl`, `DirectFieldAccessor`, and
+  `DataBinder`) now rejects two classes of malformed property paths that could bypass `DataBinder` `disallowedFields`:
+  (1) indexed/mapped property paths with extra characters after a closing `]` or between consecutive `[...]` key
+  segments (for example `map[key]foo`, `list[0]x`, `array[0]name`, `map[key1]foo[key2]`, or `map[key1]foo.name`) now
+  throw `InvalidPropertyException` ("Invalid property key in path '...'"); and (2) property paths with unbalanced `[`
+  or `]` brackets (for example `address.[.city`, `address.].city`, `map[key1].[.name`) are now eagerly rejected in
+  `getPropertyAccessorForPropertyPath` with `NotReadablePropertyException` on read and `NotWritablePropertyException`
+  on write before navigating nested properties. Valid nested and multi-key paths (e.g. `map[key].name`,
+  `map[key1][key2]`, `map[key5[foo]].name`) are unaffected.
 
 ### New configuration (additive public API)
 

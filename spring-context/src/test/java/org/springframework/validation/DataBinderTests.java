@@ -839,6 +839,66 @@ class DataBinderTests {
 		assertThat(binder.getBindingResult().getSuppressedFields()).containsExactly("someMap[key3]", "someMap[key4]");
 	}
 
+	@Test
+	void bindingWithDisallowedMapFieldCannotBeBypassedWithTrailingCharacters() {
+		TestBean rod = new TestBean();
+		Map<String, String> someMap = new HashMap<>();
+		someMap.put("key1", "original");
+		rod.setSomeMap(someMap);
+
+		DataBinder binder = new DataBinder(rod);
+		binder.setDisallowedFields("someMap[key1]");
+
+		MutablePropertyValues pvs = new MutablePropertyValues();
+		pvs.add("someMap[key1]foo", "injected");
+
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> binder.bind(pvs));
+		assertThat(someMap).containsEntry("key1", "original");
+
+		MutablePropertyValues quotedPvs = new MutablePropertyValues();
+		quotedPvs.add("someMap['key1']foo", "injected");
+
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> binder.bind(quotedPvs));
+		assertThat(someMap).containsEntry("key1", "original");
+	}
+
+	@Test
+	void bindingWithDisallowedNestedFieldCannotBeBypassedWithUnbalancedBrackets() {
+		assertDisallowedNestedFieldNotBypassedWithUnbalancedBrackets(false);
+		assertDisallowedNestedFieldNotBypassedWithUnbalancedBrackets(true);
+	}
+
+	private void assertDisallowedNestedFieldNotBypassedWithUnbalancedBrackets(boolean directFieldAccess) {
+		TestBean rod = new TestBean();
+		TestBean spouse = new TestBean("Kerry", 30);
+		rod.setSpouse(spouse);
+		TestBean nested = new TestBean("Original", 25);
+		Map<String, Object> someMap = new HashMap<>();
+		someMap.put("key1", nested);
+		rod.setSomeMap(someMap);
+
+		DataBinder binder = new DataBinder(rod);
+		if (directFieldAccess) {
+			binder.initDirectFieldAccess();
+		}
+		binder.setDisallowedFields("spouse.name", "someMap[key1].name");
+
+		String[] bypassPaths = {
+				"spouse.[.name", "spouse.].name", "spouse.[X.name", "spouse.X[.name",
+				"spouse.]X.name", "spouse.X].name", "spouse.foo[bar.name",
+				"someMap[key1].[.name", "someMap[key1].].name", "someMap[key1].x[.name"
+		};
+		for (String path : bypassPaths) {
+			MutablePropertyValues pvs = new MutablePropertyValues();
+			pvs.add(path, "hacked");
+			binder.bind(pvs);
+			assertThat(spouse.getName()).as("path=%s directField=%s", path, directFieldAccess).isEqualTo("Kerry");
+			assertThat(nested.getName()).as("path=%s directField=%s", path, directFieldAccess).isEqualTo("Original");
+		}
+	}
+
 	/**
 	 * Tests for required field, both null, non-existing and empty strings.
 	 */
