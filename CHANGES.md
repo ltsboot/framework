@@ -129,6 +129,8 @@ All files changed relative to the base tag are listed here.
 | spring-context/src/test/java/org/springframework/validation/DataBinderTests.java | Regression tests verifying `disallowedFields` cannot be bypassed via trailing characters after `]` (`someMap[key1]foo`) or unbalanced brackets (`spouse.[.name`, `someMap[key1].[.name`) under both bean and direct-field access | CVE-2026-59374 |
 | spring-web/src/main/java/org/springframework/http/codec/multipart/MultipartParser.java | `HeadersState.parseHeaders` rejects part headers containing bare CR/LF, missing `:`, or missing CRLF termination with `DecodingException` (disposing remaining body buffer); `PreambleState` and `BodyState` match both RFC-2046 boundary variants (`CR LF` or `--`) with 5.3 `sliceFrom` arithmetic (`sliceFromSuffix` handles split-buffer suffixes) | CVE-2026-59389 |
 | spring-web/src/test/java/org/springframework/http/codec/multipart/DefaultPartHttpMessageReaderTests.java, MultipartParserTests.java, partial-boundary.multipart | Regression tests for bare LF/CR and colon-less part headers, partial boundary treated as body content, split-buffer boundary suffix handling, and leak-free disposal | CVE-2026-59389 |
+| spring-web/src/main/java/org/springframework/http/codec/xml/XmlEventDecoder.java | In Aalto async parsing, check `ReceivedByteTracker.isMaxInMemorySizeExceeded()` when `EVENT_INCOMPLETE` is returned with no emitted events and throw `DataBufferLimitException` | CVE-2026-59393 |
+| spring-web/src/test/java/org/springframework/http/codec/xml/Jaxb2XmlDecoderTests.java | Regression tests for unterminated XML tokens (attribute value, comment, CDATA, processing instruction) exceeding `maxInMemorySize`, plus control test for many small elements in a large buffer | CVE-2026-59393 |
 
 ### Behaviour changes
 
@@ -217,6 +219,7 @@ All files changed relative to the base tag are listed here.
   of silently ignoring or misparsing them, trims optional leading/trailing spaces and tabs on header values, and
   requires preamble/body boundaries to be followed by `\r\n` or `--` per RFC-2046 (so partial boundary prefixes such as
   `--boundaryX` are treated as preamble/body content).
+- **CVE-2026-59393**: `XmlEventDecoder` (Aalto async path, used by `Jaxb2XmlDecoder`) now checks `ReceivedByteTracker` when the parser returns `EVENT_INCOMPLETE` with no emitted events and throws `DataBufferLimitException` ("Exceeded limit on max bytes per XML node: ...") once `maxInMemorySize` is exceeded, closing an unbounded-buffering gap for unterminated tokens (attribute values, comments, CDATA sections, processing instructions).
 
 ### New configuration (additive public API)
 
