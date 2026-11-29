@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-expression/src/main/java/org/springframework/expression/spel/support/SimpleEvaluationContext.java | Default to a restricted `DefaultConversionService` (removing reflective `Object -> Object` converters); add additive `Builder.withConverter(...)` and `REFLECTIVE_CONVERSION_PROPERTY_NAME` (`spring.expression.reflectiveConversion`, `@since 5.3.39.1`) | CVE-2026-59430 |
+| spring-expression/src/test/java/org/springframework/expression/spel/support/SimpleEvaluationContextTests.java | Regression tests for restricted default conversion, `withConverter(...)`, builder conflict check, common conversions, custom `TypeConverter`, and `spring.expression.reflectiveConversion` escape hatch | CVE-2026-59430 |
 
 ### Behaviour changes
 
@@ -196,6 +198,7 @@ All files changed relative to the base tag are listed here.
   path characters (such as `https://[1abc:2abc:3abc::5ABC:6abc]resource`, `https://[::1]evil.com/path`, or
   `https://[::1]\evil.com`) or an internal `]`. Valid IPv6 URIs with empty path, `/...` path, `:port`, `?query`, or
   `#fragment` continue to parse unchanged.
+- **CVE-2026-59430**: `SimpleEvaluationContext` now defaults to a restricted `DefaultConversionService` with the reflective `Object -> Object` converters (`ObjectToObjectConverter`, `IdToEntityConverter`) removed, so conversions relying on arbitrary constructors, static `valueOf`/`of`/`from`/`find<EntityName>` factory methods, or `to<TargetType>()` methods now fail with `SpelEvaluationException` (`ConverterNotFoundException` / `METHOD_NOT_FOUND`). Common scalar/enum/UUID/collection conversions remain supported, custom `ConversionService`/`TypeConverter` instances passed to the builder are still used as-is, dedicated converters can be registered via the new additive `SimpleEvaluationContext.Builder#withConverter(Class, Class, Converter)` (`@since 5.3.39.1`), and the previous global behaviour can be restored via `spring.expression.reflectiveConversion=true` (`SimpleEvaluationContext.REFLECTIVE_CONVERSION_PROPERTY_NAME`, `@since 5.3.39.1`).
 
 ### New configuration (additive public API)
 
