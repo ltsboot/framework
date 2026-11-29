@@ -23,10 +23,14 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
+import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.NettyDataBufferFactory;
 import org.springframework.core.testfixture.io.buffer.LeakAwareDataBufferFactory;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Tests for {@link MultipartParser}.
@@ -58,6 +62,41 @@ class MultipartParserTests {
 				.expectError(DataBufferLimitException.class)
 				.verify();
 
+		this.bufferFactory.checkForLeaks();
+	}
+
+	@Test
+	void releasesBuffersWhenHeadersAreMalformed() {
+		DataBuffer buffer = buffer("--boundary\r\nHeader-Without-Colon\r\n\r\nbody\r\n--boundary--");
+
+		StepVerifier.create(MultipartParser.parse(Flux.just(buffer), BOUNDARY, 1024, StandardCharsets.UTF_8))
+				.expectError(DecodingException.class)
+				.verify();
+
+		this.bufferFactory.checkForLeaks();
+	}
+
+	@Test
+	void ignoresPartialBoundaryInPreambleAndSplitsAcrossBoundarySuffix() {
+		// Preamble contains a false "--boundaryX" prefix, and buffers split right inside "\r|\n" and "-|-"
+		DataBuffer b1 = buffer("preamble --boundaryX\r\n--boundary\r");
+		DataBuffer b2 = buffer("\nContent-Type: text/plain\r\n\r\nhello\r\n--boundaryXworld\r\n--boundary-");
+		DataBuffer b3 = buffer("-\r\n");
+
+		StringBuilder body = new StringBuilder();
+		StepVerifier.create(MultipartParser.parse(Flux.just(b1, b2, b3), BOUNDARY, 1024, StandardCharsets.UTF_8))
+				.consumeNextWith(token -> {
+					assertThat(token).isInstanceOf(MultipartParser.HeadersToken.class);
+					assertThat(token.headers().getFirst("Content-Type")).isEqualTo("text/plain");
+				})
+				.thenConsumeWhile(token -> token instanceof MultipartParser.BodyToken, token -> {
+					DataBuffer buf = token.buffer();
+					body.append(buf.toString(StandardCharsets.UTF_8));
+					DataBufferUtils.release(buf);
+				})
+				.verifyComplete();
+
+		assertThat(body.toString()).isEqualTo("hello\r\n--boundaryXworld");
 		this.bufferFactory.checkForLeaks();
 	}
 
