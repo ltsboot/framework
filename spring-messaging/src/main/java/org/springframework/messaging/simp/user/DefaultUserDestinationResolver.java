@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -158,6 +159,7 @@ public class DefaultUserDestinationResolver implements UserDestinationResolver {
 		Set<String> targetSet = new HashSet<>();
 		for (String sessionId : parseResult.getSessionIds()) {
 			String actualDestination = parseResult.getActualDestination();
+			sessionId = updateSessionId(sessionId);
 			String targetDestination = getTargetDestination(
 					sourceDestination, actualDestination, sessionId, user);
 			if (targetDestination != null) {
@@ -256,6 +258,14 @@ public class DefaultUserDestinationResolver implements UserDestinationResolver {
 
 	protected boolean checkDestination(String destination, String requiredPrefix) {
 		return destination.startsWith(requiredPrefix);
+	}
+
+	private static String updateSessionId(String sessionId) {
+		sessionId = StringUtils.replace(sessionId, "*", "%2A");
+		sessionId = StringUtils.replace(sessionId, "?", "%3F");
+		sessionId = StringUtils.replace(sessionId, "{", "%7B");
+		sessionId = StringUtils.replace(sessionId, "}", "%7D");
+		return sessionId;
 	}
 
 	/**

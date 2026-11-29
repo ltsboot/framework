@@ -122,6 +122,8 @@ All files changed relative to the base tag are listed here.
 | spring-web/src/test/java/org/springframework/http/ContentDispositionTests.java | Regression tests: CR/LF in filename, encoded filename and name; quote injection via name | CVE-2026-59314 |
 | spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java | `checkSchemeAndHost` rejects IPv6 hosts with an internal `]` or a non-empty path not starting with `/` in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader` (adapted from upstream 6.2.x `RfcUriParser` fix `ce90e4b11f`) | CVE-2026-41854 |
 | spring-web/src/test/java/org/springframework/web/util/UriComponentsBuilderTests.java | Regression tests for malformed IPv6 host trailing characters in `fromUriString`, `fromHttpUrl`, and `fromOriginHeader`, plus valid IPv6 control cases | CVE-2026-41854 |
+| spring-messaging/src/main/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolver.java | Percent-encode pattern characters (`*`, `?`, `{`, `}`) in `sessionId` before building `-user<sessionId>` target destinations | CVE-2026-59392 |
+| spring-messaging/src/test/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolverTests.java | Regression tests verifying `*`, `?`, `{`, `}` in `sessionId` are percent-encoded for `SUBSCRIBE`, `UNSUBSCRIBE`, and `MESSAGE` | CVE-2026-59392 |
 
 ### Behaviour changes
 
