@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -128,7 +129,7 @@ class RegexPathElement extends PathElement {
 	@Override
 	public boolean matches(int pathIndex, MatchingContext matchingContext) {
 		String textToMatch = matchingContext.pathElementValue(pathIndex);
-		Matcher matcher = this.pattern.matcher(textToMatch);
+		Matcher matcher = this.pattern.matcher(new MaxAttemptsCharSequence(textToMatch));
 		boolean matches = matcher.matches();
 
 		if (matches) {

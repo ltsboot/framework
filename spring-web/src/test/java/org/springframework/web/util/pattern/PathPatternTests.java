@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +33,7 @@ import org.springframework.web.util.pattern.PathPattern.PathRemainingMatchInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Exercise matching of {@link PathPattern} objects.
@@ -1143,6 +1145,34 @@ public class PathPatternTests {
 		assertThat(result).isNotNull();
 		result = matchAndExtract("","/");
 		assertThat(result).isNotNull();
+	}
+
+	@Test
+	public void captureVariableRegexWithTooManyCharacterAccessAttempts() {
+		PathPattern pathPattern = new PathPatternParser().parse("/{x:(?:.*a){12}b}");
+		assertThat(pathPattern.toChainString()).isEqualTo("Separator(/) CaptureVariable({x:(?:.*a){12}b})");
+		assertThat(pathPattern.matches(toPathContainer("/" + repeat("a", 28) + "b"))).isTrue();
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathPattern.matches(toPathContainer("/" + repeat("a", 28) + "c")))
+				.withMessage("Too many character access attempts encountered during pattern matching");
+	}
+
+	@Test
+	public void regexWithTooManyCharacterAccessAttempts() {
+		PathPattern pathPattern = new PathPatternParser().parse("/{x:(?:.*a){12}b}*");
+		assertThat(pathPattern.toChainString()).isEqualTo("Separator(/) Regex({x:(?:.*a){12}b}*)");
+		assertThat(pathPattern.matches(toPathContainer("/" + repeat("a", 28) + "b"))).isTrue();
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathPattern.matches(toPathContainer("/" + repeat("a", 28) + "c")))
+				.withMessage("Too many character access attempts encountered during pattern matching");
+	}
+
+	private static String repeat(String value, int count) {
+		StringBuilder sb = new StringBuilder(value.length() * count);
+		for (int i = 0; i < count; i++) {
+			sb.append(value);
+		}
+		return sb.toString();
 	}
 
 	private PathPattern.PathMatchInfo matchAndExtract(String pattern, String path) {

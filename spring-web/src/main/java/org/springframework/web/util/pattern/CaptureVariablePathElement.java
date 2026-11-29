@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -80,7 +81,7 @@ class CaptureVariablePathElement extends PathElement {
 		if (this.constraintPattern != null) {
 			// TODO possible optimization - only regex match if rest of pattern matches?
 			// Benefit likely to vary pattern to pattern
-			Matcher matcher = this.constraintPattern.matcher(candidateCapture);
+			Matcher matcher = this.constraintPattern.matcher(new MaxAttemptsCharSequence(candidateCapture));
 			if (matcher.groupCount() != 0) {
 				throw new IllegalArgumentException(
 						"No capture groups allowed in the constraint regex: " + this.constraintPattern.pattern());
