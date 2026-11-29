@@ -141,6 +141,8 @@ All files changed relative to the base tag are listed here.
 | spring-websocket/src/test/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandlerTests.java | Regression tests for mandatory cross-origin rejection without `OriginHandshakeInterceptor`, allowed cross-origin with `OriginHandshakeInterceptor`, same-origin pass-through, and interceptor removal reset | CVE-2026-59390 |
 | spring-messaging/src/main/java/org/springframework/messaging/simp/stomp/StompEncoder.java | Always skip client-supplied `content-length` native headers regardless of STOMP command (computed `content-length` is still added when required) | CVE-2026-59391 |
 | spring-messaging/src/test/java/org/springframework/messaging/simp/stomp/StompEncoderTests.java | Regression tests verifying `content-length` is dropped on non-body STOMP commands (`SUBSCRIBE`, `DISCONNECT`) and recomputed on `SEND` | CVE-2026-59391 |
+| spring-messaging/src/main/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolver.java | Percent-encode pattern characters (`*`, `?`, `{`, `}`) in `sessionId` before building `-user<sessionId>` target destinations | CVE-2026-59392 |
+| spring-messaging/src/test/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolverTests.java | Regression tests verifying `*`, `?`, `{`, `}` in `sessionId` are percent-encoded for `SUBSCRIBE`, `UNSUBSCRIBE`, and `MESSAGE` | CVE-2026-59392 |
 
 ### Behaviour changes
 

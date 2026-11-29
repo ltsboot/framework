@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -121,6 +122,46 @@ public class DefaultUserDestinationResolverTests {
 
 		Message<?> message = createMessage(SimpMessageType.SUBSCRIBE, user, "123", sourceDestination);
 		assertThatIllegalArgumentException().isThrownBy(() -> this.resolver.resolveDestination(message));
+	}
+
+	@Test
+	public void handleSubscribeWithPatternCharsInSessionId() {
+		TestPrincipal user = new TestPrincipal("joe");
+		String sourceDestination = "/user/queue/foo";
+
+		Message<?> message = createMessage(SimpMessageType.SUBSCRIBE, user, "*?{}", sourceDestination);
+		UserDestinationResult actual = this.resolver.resolveDestination(message);
+
+		assertThat(actual.getSourceDestination()).isEqualTo(sourceDestination);
+		assertThat(actual.getTargetDestinations()).containsExactly("/queue/foo-user%2A%3F%7B%7D");
+		assertThat(actual.getSubscribeDestination()).isEqualTo(sourceDestination);
+		assertThat(actual.getUser()).isEqualTo(user.getName());
+	}
+
+	@Test
+	public void handleUnsubscribeWithPatternCharsInSessionId() {
+		TestPrincipal user = new TestPrincipal("joe");
+		Message<?> message = createMessage(SimpMessageType.UNSUBSCRIBE, user, "*?{}", "/user/queue/foo");
+		UserDestinationResult actual = this.resolver.resolveDestination(message);
+
+		assertThat(actual.getTargetDestinations()).containsExactly("/queue/foo-user%2A%3F%7B%7D");
+	}
+
+	@Test
+	public void handleMessageWithPatternCharsInSessionId() {
+		TestSimpUser simpUser = new TestSimpUser("joe");
+		simpUser.addSessions(new TestSimpSession("*?{}"));
+		given(this.registry.getUser("joe")).willReturn(simpUser);
+
+		TestPrincipal user = new TestPrincipal("joe");
+		String sourceDestination = "/user/joe/queue/foo";
+		Message<?> message = createMessage(SimpMessageType.MESSAGE, user, null, sourceDestination);
+		UserDestinationResult actual = this.resolver.resolveDestination(message);
+
+		assertThat(actual.getSourceDestination()).isEqualTo(sourceDestination);
+		assertThat(actual.getTargetDestinations()).containsExactly("/queue/foo-user%2A%3F%7B%7D");
+		assertThat(actual.getSubscribeDestination()).isEqualTo("/user/queue/foo");
+		assertThat(actual.getUser()).isEqualTo(user.getName());
 	}
 
 	@Test
