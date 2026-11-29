@@ -143,6 +143,8 @@ All files changed relative to the base tag are listed here.
 | spring-messaging/src/test/java/org/springframework/messaging/simp/stomp/StompEncoderTests.java | Regression tests verifying `content-length` is dropped on non-body STOMP commands (`SUBSCRIBE`, `DISCONNECT`) and recomputed on `SEND` | CVE-2026-59391 |
 | spring-messaging/src/main/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolver.java | Percent-encode pattern characters (`*`, `?`, `{`, `}`) in `sessionId` before building `-user<sessionId>` target destinations | CVE-2026-59392 |
 | spring-messaging/src/test/java/org/springframework/messaging/simp/user/DefaultUserDestinationResolverTests.java | Regression tests verifying `*`, `?`, `{`, `}` in `sessionId` are percent-encoded for `SUBSCRIBE`, `UNSUBSCRIBE`, and `MESSAGE` | CVE-2026-59392 |
+| spring-core/src/main/java/org/springframework/core/codec/StringDecoder.java | `processDataBuffer` releases retained slices (already collected or in flight) when an error such as `DataBufferLimitException` is raised, and leaves the source buffer to `doOnDiscard` instead of also releasing it in `finally` (no double release) | CVE-2026-59418 |
+| spring-core/src/test/java/org/springframework/core/codec/StringDecoderTests.java | Leak regression tests: limit exceeded after splitting frames, when joining a split frame, with a large remainder, and source buffer released once (with and without a preceding delimiter) | CVE-2026-59418 |
 
 ### Behaviour changes
 
